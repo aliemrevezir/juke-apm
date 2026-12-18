@@ -7,6 +7,7 @@ import { SettingsView } from './views/Settings';
 import type { Toast } from '../preload/index';
 import { t, type MessageKey } from '@shared/i18n';
 import { useLang } from './lang';
+import { UpdateBanner, useUpdateStatus } from './components/Update';
 
 type Tab = 'live' | 'history' | 'stats' | 'settings';
 
@@ -22,6 +23,7 @@ export function App() {
   const state = useAppState();
   useLang(state?.settings.language);
   const [toasts, setToasts] = useState<Array<Toast & { id: number }>>([]);
+  const update = useUpdateStatus();
 
   useEffect(() => {
     let n = 0;
@@ -41,6 +43,9 @@ export function App() {
       <aside className="sidebar">
         <div className="brand">
           Juke APM
+          <b className="beta" title={t('brand.betaTitle')}>
+            {t('brand.beta')}
+          </b>
           <span>{t('brand.tagline')}</span>
         </div>
         <nav className="nav">
@@ -69,6 +74,7 @@ export function App() {
         </div>
       </aside>
       <main className="main">
+        <UpdateBanner status={update} />
         {tab === 'live' && <LiveView state={state} />}
         {tab === 'history' && <HistoryView />}
         {tab === 'stats' && <StatsView />}

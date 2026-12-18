@@ -17,9 +17,11 @@ import { registerOverlayHotkey } from './overlay/hotkey';
 import { OVERLAY_HOTKEY, overlayHotkeyLabel } from '@shared/overlay/hotkey';
 import { initLog, log } from './log';
 import { migrateLegacyData } from './migrate';
-import { Analytics, loadOrCreateDistinctId } from './analytics';
+import { Analytics, loadOrCreateDistinctId, recordAppVersion } from './analytics';
 import { TRAY_ICON_16, TRAY_ICON_32 } from './trayIcon';
 import { isLang, setLang, t } from '@shared/i18n';
+import { isTrustedReleaseUrl, type UpdateStatus } from '@shared/update';
+import { UpdateChecker } from './update';
 
 const isDev = !app.isPackaged;
 let win: BrowserWindow | null = null;
@@ -99,10 +101,18 @@ async function main(): Promise<void> {
   setLang(settings.get().language);
   const analytics = new Analytics({
     distinctId: loadOrCreateDistinctId(userData),
-    isEnabled: () => settings.get().analytics,
+    // Geliştirme çalıştırmaları (npm run dev) gönderim yapmaz; denemek için JUKE_ANALYTICS=1
+    isEnabled: () => (app.isPackaged || process.env.JUKE_ANALYTICS === '1') && settings.get().analytics,
     baseProps: { app_version: app.getVersion(), platform: process.platform, arch: process.arch, packaged: app.isPackaged }
   });
-  analytics.capture('app_opened');
+  // Kişi profilinde güncel sürüm ($set) ve ilk görülen sürüm ($set_once): PostHog'da "hangi sürümde" kırılımı için
+  const version = recordAppVersion(userData, app.getVersion());
+  if (version.changed) log('sürüm değişti', { from: version.previous, to: app.getVersion() });
+  analytics.capture('app_opened', {
+    $set: { app_version: app.getVersion(), platform: process.platform, arch: process.arch },
+    $set_once: { first_seen_version: version.previous ?? app.getVersion() }
+  });
+  if (version.changed) analytics.capture('app_updated', { from_version: version.previous, to_version: app.getVersion() });
   const store = new MatchStore(userData);
   const engine = new MetricsEngine({ countModifiers: settings.get().countModifiers });
   const hook = new InputHook();
@@ -236,6 +246,32 @@ async function main(): Promise<void> {
   }));
   ipcMain.handle('app:openLog', () => shell.showItemInFolder(logPath));
 
+  // Güncelleme denetimi: yeni sürüm bulunursa pencereye bildirilir, kullanıcı indirme bağlantısını tarayıcıda açar
+  const updates = new UpdateChecker({ currentVersion: app.getVersion(), platform: process.platform, arch: process.arch });
+  const announcedUpdates = new Set<string>();
+  updates.on('status', (s: UpdateStatus) => {
+    broadcast('update:status', s);
+    if (s.state === 'available' && !announcedUpdates.has(s.latest.version)) {
+      announcedUpdates.add(s.latest.version);
+      analytics.capture('update_available', { latest_version: s.latest.version });
+    }
+  });
+  ipcMain.handle('update:get', () => updates.getStatus());
+  ipcMain.handle('update:check', () => updates.check());
+  ipcMain.handle('update:download', () => {
+    const s = updates.getStatus();
+    if (s.state !== 'available') return false;
+    const url = isTrustedReleaseUrl(s.latest.downloadUrl) ? s.latest.downloadUrl : s.latest.pageUrl;
+    if (!isTrustedReleaseUrl(url)) return false;
+    analytics.capture('update_download_clicked', { latest_version: s.latest.version });
+    void shell.openExternal(url);
+    return true;
+  });
+  ipcMain.handle('update:openNotes', () => {
+    const s = updates.getStatus();
+    if (s.state === 'available' && isTrustedReleaseUrl(s.latest.pageUrl)) void shell.openExternal(s.latest.pageUrl);
+  });
+
   sessions.on('changed', () => broadcast('session:changed'));
   sessions.on('started', (source: 'auto' | 'manual', game: GameInfo | null) =>
     analytics.capture('match_started', { source, game_mode: game?.gameMode ?? null, champion: game?.champion ?? null })
@@ -331,6 +367,8 @@ async function main(): Promise<void> {
 
   poller.start();
   focus.start();
+  // Geliştirme modunda otomatik denetleme yok (Ayarlar'dan elle denenebilir)
+  if (app.isPackaged) updates.start();
   resolver.backfill();
   applyListenMode();
   // İmzasız uygulamada SMAppService "Operation not permitted" der; yalnızca ayar açıksa dene
@@ -350,6 +388,7 @@ async function main(): Promise<void> {
     poller.stop();
     focus.stop();
     resolver.stop();
+    updates.stop();
     overlayHotkey.dispose();
     overlayGate.cancel();
     overlay.destroy();

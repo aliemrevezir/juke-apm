@@ -71,10 +71,14 @@ Get the latest build from **[jukelab.app/apm](https://jukelab.app/apm/)** or str
 
 Each release ships a `SHA256SUMS.txt` so you can verify your download.
 
-> **The app is not code-signed yet.**
+> **The app is not notarized by Apple or signed for Windows yet.**
 > **Windows:** on the SmartScreen prompt click *More info › Run anyway*.
-> **macOS:** right-click the app › *Open*, then allow **Input Monitoring** and **Accessibility** once under System Settings › Privacy & Security so it can count key presses.
+> **macOS:** right-click the app › *Open*, then allow **Input Monitoring** and **Accessibility** once under System Settings › Privacy & Security so it can count key presses. From 0.2.0 on, the app is signed with the same certificate on every release, so these permissions stay when you update.
 > For the overlay, set the game to **Borderless** window mode.
+
+### Updates
+
+Juke APM checks [Releases](https://github.com/aliemrevezir/juke-apm/releases) a few times a day and shows a banner when a new version is out. *Download* fetches the installer for your platform in the browser: quit the app, then open the `.dmg` and drag Juke APM into Applications (macOS) or run the installer (Windows). Your matches and settings stay. *Settings › About › Check now* checks on demand.
 
 ## Privacy and safety
 
@@ -83,7 +87,8 @@ Each release ships a `SHA256SUMS.txt` so you can verify your download.
 - **Your data stays on your machine** as plain JSON files:
   - macOS: `~/Library/Application Support/juke-apm/`
   - Windows: `%APPDATA%\juke-apm\`
-- **Anonymous usage counts** (no key data, no match content) can be turned off in Settings.
+- **Anonymous usage counts** (app version and platform, match start and end with duration, mode, champion and average APM/CPS; never key data or your account name) can be turned off in Settings. Builds run from source with `npm run dev` never send them.
+- **Update check:** the app asks the public GitHub API for the latest release. Nothing about you is sent beyond a normal web request.
 
 ## How it counts
 
@@ -119,9 +124,14 @@ npm install-scripts approve electron uiohook-napi && node node_modules/electron/
 | `npm test` | Unit tests (Vitest) |
 | `npm run typecheck` | TypeScript checks for main and renderer |
 | `npm run doctor` | Print key and click events for 8 seconds, to debug permissions |
+| `npm run setup:signing` | One time, macOS: create the local code-signing certificate (see below) |
 | `npm run package` | macOS arm64 `.dmg` in `release/` |
 | `npm run package:win` | Windows x64 installer in `release/` |
 | `npm run dev:browser` | UI in a browser with mock data, no Electron needed |
+
+### Code signing on macOS
+
+macOS ties Accessibility and Input Monitoring permissions to an app's signature. With an ad-hoc signature that changes on every build, so the permissions reset after each update. `npm run setup:signing` creates a self-signed **Juke APM Code Signing** certificate in your login keychain once; `scripts/mac-sign.cjs` then re-signs every package with it, and permissions survive rebuilds and updates. Without the certificate the build still works and stays ad-hoc signed, with a warning. Back up the certificate's private key: releases signed with a different certificate make users grant the permissions again.
 
 ### Project layout
 

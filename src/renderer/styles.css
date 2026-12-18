@@ -128,3 +128,11 @@ td:first-child, th:first-child { white-space: nowrap; }
 @media (max-width: 1000px) {
   .ins-when, .ins-apm, .ins-main { grid-template-columns: 1fr; }
 }
+
+/* Beta etiketi ve güncelleme bandı */
+.brand .beta { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--gold); border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.12em; vertical-align: 2px; cursor: help; -webkit-app-region: no-drag; }
+.banner.update { background: #0f1c2e; border: 1px solid #23476e; }
+.banner.update .update-text { flex: 1; min-width: 0; }
+.banner.update .update-text p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--text); border-color: var(--line); }

@@ -40,16 +40,14 @@ It is a **counter, not a cheat**: it injects nothing, reads no game memory and n
 
 ## Features
 
-| | |
-| --- | --- |
-| ⚡ **Live APM, EAPM and CPS** | Actions in the last 60 seconds, a 10-second burst value, clicks per second and your peak. |
-| 🎯 **In-game overlay** | A small click-through badge with your current APM, how far you are from your own average and your CPS. Toggle with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>. |
-| 🤖 **Automatic recording** | Starts when the match starts, stops when it ends. Nothing to press. |
-| 📈 **Post-match breakdown** | APM over time, pace by game phase (early, mid, late), most pressed keys, keyboard heatmap, left/right click ratio, KDA and result. |
-| 🗂️ **History and stats** | Every match is saved. Daily trend, per-champion averages, win rate. |
-| 🖼️ **Share card** | Save a 1080×1350 picture of your match summary and post it anywhere. |
-| 📤 **CSV export** | Match list, timelines and key counts, ready for a spreadsheet. |
-| 🌍 **English and Turkish** | Switch under Settings › Language. |
+- **Live APM, EAPM and CPS.** Actions in the last 60 seconds, a 10-second burst value, clicks per second and your peak.
+- **In-game overlay.** A small click-through badge with your current APM, how far you are from your own average and your CPS. Toggle with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>.
+- **Automatic recording.** Starts when the match starts, stops when it ends. Nothing to press.
+- **Post-match breakdown.** APM over time, pace by game phase, most pressed keys, keyboard heatmap, left/right click ratio, KDA and result.
+- **History and stats.** Every match is saved, with daily trend, per-champion averages and win rate.
+- **Share card.** Save a 1080×1350 picture of your match summary and post it anywhere.
+- **CSV export.** Match list, timelines and key counts, ready for a spreadsheet.
+- **English and Turkish.** Switch under Settings › Language.
 
 <table>
   <tr>
@@ -123,7 +121,7 @@ npm install-scripts approve electron uiohook-napi && node node_modules/electron/
 | `npm run doctor` | Print key and click events for 8 seconds, to debug permissions |
 | `npm run package` | macOS arm64 `.dmg` in `release/` |
 | `npm run package:win` | Windows x64 installer in `release/` |
-| `npx vite -c vite.browser.config.ts` | UI in a browser with mock data, no Electron needed |
+| `npm run dev:browser` | UI in a browser with mock data, no Electron needed |
 
 ### Project layout
 
@@ -134,6 +132,9 @@ src/
   preload/   the window.lolapm bridge
   renderer/  React UI: Live, History, Stats, Settings, overlay, share card
 scripts/     packaging and diagnostics helpers
+config/      Vite, electron-vite, Vitest and TypeScript configs
+build/       app icons used by electron-builder
+docs/        screenshots and brand assets for this README
 ```
 
 UI strings live in `src/shared/i18n/en.ts` and `tr.ts`; both must have the same keys and placeholders (`i18n.test.ts` checks this).

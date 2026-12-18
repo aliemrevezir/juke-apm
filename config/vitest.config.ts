@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import { resolve } from 'node:path';
 
+const root = resolve(__dirname, '..');
+
 export default defineConfig({
-  resolve: { alias: { '@shared': resolve(__dirname, 'src/shared') } },
+  root,
+  resolve: { alias: { '@shared': resolve(root, 'src/shared') } },
   test: { include: ['src/**/*.test.ts'], environment: 'node' }
 });

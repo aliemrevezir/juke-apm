@@ -1,6 +1,6 @@
 {
   "name": "juke-apm",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Free APM, EAPM and CPS (clicks per second) tracker with an in-game overlay",
   "author": "Ali Emre Vezir",
@@ -16,17 +16,18 @@
   "main": "out/main/index.js",
   "type": "commonjs",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "preview": "electron-vite preview",
-    "start": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "dev": "electron-vite dev -c config/electron.vite.config.ts",
+    "dev:browser": "vite -c config/vite.browser.config.ts",
+    "build": "electron-vite build -c config/electron.vite.config.ts",
+    "preview": "electron-vite preview -c config/electron.vite.config.ts",
+    "start": "electron-vite preview -c config/electron.vite.config.ts",
+    "typecheck": "tsc --noEmit -p config/tsconfig.node.json && tsc --noEmit -p config/tsconfig.web.json",
+    "test": "vitest run -c config/vitest.config.ts",
+    "test:watch": "vitest -c config/vitest.config.ts",
     "doctor": "electron scripts/hook-doctor.cjs",
-    "package": "electron-vite build && electron-builder --mac --arm64 --publish never",
-    "package:dir": "electron-vite build && electron-builder --mac --arm64 --dir --publish never",
-    "package:win": "electron-vite build && electron-builder --win --x64 --publish never"
+    "package": "electron-vite build -c config/electron.vite.config.ts && electron-builder --mac --arm64 --publish never",
+    "package:dir": "electron-vite build -c config/electron.vite.config.ts && electron-builder --mac --arm64 --dir --publish never",
+    "package:win": "electron-vite build -c config/electron.vite.config.ts && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "uiohook-napi": "^1.5.5"

@@ -9,7 +9,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "paths": { "@shared/*": ["./src/shared/*"], "@renderer/*": ["./src/renderer/*"] }
+    "paths": { "@shared/*": ["../src/shared/*"], "@renderer/*": ["../src/renderer/*"] }
   },
-  "include": ["src/renderer/**/*", "src/shared/**/*", "src/preload/*.d.ts"]
+  "include": ["../src/renderer/**/*", "../src/shared/**/*", "../src/preload/*.d.ts"]
 }

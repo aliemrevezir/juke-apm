@@ -1,0 +1,112 @@
+{
+  "name": "juke-apm",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Free APM, EAPM and CPS (clicks per second) tracker with an in-game overlay",
+  "author": "Ali Emre Vezir",
+  "license": "MIT",
+  "homepage": "https://jukelab.app/apm/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aliemrevezir/juke-apm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aliemrevezir/juke-apm/issues"
+  },
+  "main": "out/main/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "doctor": "electron scripts/hook-doctor.cjs",
+    "package": "electron-vite build && electron-builder --mac --arm64 --publish never",
+    "package:dir": "electron-vite build && electron-builder --mac --arm64 --dir --publish never",
+    "package:win": "electron-vite build && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "recharts": "^3.10.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^45.2.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  },
+  "build": {
+    "electronLanguages": [
+      "en",
+      "tr"
+    ],
+    "appId": "dev.aliemrevezir.juke-apm",
+    "productName": "Juke APM",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "package.json",
+      "!**/node_modules/uiohook-napi/{libuiohook,src,binding.gyp}{,/**/*}",
+      "!**/node_modules/uiohook-napi/prebuilds/{darwin-x64,linux-*,win32-arm64}{,/**/*}"
+    ],
+    "asarUnpack": [
+      "**/node_modules/uiohook-napi/**"
+    ],
+    "npmRebuild": false,
+    "afterAllArtifactBuild": "scripts/dmg-ulmo.cjs",
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": false
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "dmg": {
+      "writeUpdateInfo": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "differentialPackage": false,
+      "artifactName": "Juke-APM-Setup-${version}.${ext}"
+    }
+  },
+  "allowScripts": {
+    "electron@45.2.2": true,
+    "uiohook-napi@1.5.5": true
+  }
+}

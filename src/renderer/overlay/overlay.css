@@ -1,0 +1,132 @@
+:root {
+  --gold: #c89b3c;
+  --gold-2: #f0c96a;
+  --green: #3dd68c;
+  --red: #ff5d6c;
+  --text: #e6e9ef;
+  --muted: #9aa5b8;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+  color-scheme: dark;
+}
+html,
+body,
+.overlay-body {
+  margin: 0;
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+#root {
+  padding: 6px;
+}
+.ov {
+  box-sizing: border-box;
+  width: 224px;
+  padding: 8px 10px 7px;
+  border-radius: 10px;
+  background: rgba(8, 11, 18, 0.62);
+  border: 1px solid rgba(200, 155, 60, 0.35);
+  color: var(--text);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: border-color 0.3s, background 0.3s;
+}
+.ov-above {
+  border-color: rgba(61, 214, 140, 0.55);
+}
+.ov-above .ov-num {
+  color: var(--green);
+}
+.ov-record {
+  border-color: var(--gold-2);
+  box-shadow: 0 0 14px rgba(240, 201, 106, 0.45);
+  animation: ov-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes ov-pulse {
+  from {
+    box-shadow: 0 0 8px rgba(240, 201, 106, 0.25);
+  }
+  to {
+    box-shadow: 0 0 18px rgba(240, 201, 106, 0.6);
+  }
+}
+.ov-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ov-apm {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.ov-num {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1px;
+  transition: color 0.3s;
+}
+.ov-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.ov-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 11px;
+}
+.ov-delta {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ov-delta.up {
+  color: var(--green);
+}
+.ov-delta.muted {
+  font-weight: 600;
+  font-size: 11px;
+}
+.ov-base {
+  color: var(--muted);
+}
+.ov-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ov-row b {
+  color: var(--text);
+  font-weight: 700;
+}
+.ov-banner {
+  margin-top: 6px;
+  padding: 3px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1a1405;
+  background: linear-gradient(90deg, var(--gold), var(--gold-2));
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+}
+.ov-banner.ov-paused {
+  background: rgba(255, 93, 108, 0.25);
+  color: var(--red);
+  font-weight: 600;
+  font-size: 11px;
+}

@@ -1,0 +1,654 @@
+{
+ "activePlayer": {
+  "championStats": {
+   "abilityHaste": 0,
+   "abilityPower": 0,
+   "armor": 63.678001403808594,
+   "armorPenetrationFlat": 0,
+   "armorPenetrationPercent": 1,
+   "attackDamage": 267.1666259765625,
+   "attackRange": 550,
+   "attackSpeed": 0.7513750195503235,
+   "bonusArmorPenetrationPercent": 1,
+   "bonusMagicPenetrationPercent": 1,
+   "critChance": 0.25,
+   "critDamage": 150,
+   "currentHealth": 0,
+   "healShieldPower": 0,
+   "healthRegenRate": 1.4914000034332275,
+   "lifeSteal": 0.035999998450279236,
+   "magicLethality": 0,
+   "magicPenetrationFlat": 0,
+   "magicPenetrationPercent": 1,
+   "magicResist": 48.41400146484375,
+   "maxHealth": 1616.1800537109375,
+   "moveSpeed": 392.7384948730469,
+   "omnivamp": 0,
+   "physicalLethality": 10,
+   "physicalVamp": 0,
+   "resourceMax": 637,
+   "resourceRegenRate": 2.27839994430542,
+   "resourceType": "MANA",
+   "resourceValue": 89.55018615722656,
+   "spellVamp": 0,
+   "tenacity": 5
+  },
+  "currentGold": 44.81686019897461,
+  "level": 9,
+  "riotId": "Oyuncu9#TR",
+  "riotIdGameName": "Oyuncu9",
+  "riotIdTagLine": "TR",
+  "summonerName": "Oyuncu9#TR",
+  "teamRelativeColors": true
+ },
+ "allPlayers": [
+  {
+   "championName": "Olaf",
+   "isBot": false,
+   "isDead": false,
+   "level": 11,
+   "position": "TOP",
+   "rawChampionName": "game_character_displayname_Olaf",
+   "rawSkinName": "game_character_displayname_Olaf",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu1#TR",
+   "riotIdGameName": "Oyuncu1",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 3,
+    "creepScore": 110,
+    "deaths": 2,
+    "kills": 2,
+    "wardScore": 10.47867488861084
+   },
+   "skinID": 0,
+   "skinName": "Olaf",
+   "summonerName": "Oyuncu1#TR",
+   "team": "ORDER"
+  },
+  {
+   "championName": "Brand",
+   "isBot": false,
+   "isDead": false,
+   "level": 10,
+   "position": "JUNGLE",
+   "rawChampionName": "game_character_displayname_Brand",
+   "rawSkinName": "game_character_displayname_Brand",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu2#TR",
+   "riotIdGameName": "Oyuncu2",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 1,
+    "creepScore": 40,
+    "deaths": 3,
+    "kills": 2,
+    "wardScore": 8.060032844543457
+   },
+   "skinID": 0,
+   "skinName": "Brand",
+   "summonerName": "Oyuncu2#TR",
+   "team": "ORDER"
+  },
+  {
+   "championName": "Yasuo",
+   "isBot": false,
+   "isDead": false,
+   "level": 11,
+   "position": "MIDDLE",
+   "rawChampionName": "game_character_displayname_Yasuo",
+   "rawSkinName": "game_character_displayname_Yasuo",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu3#TR",
+   "riotIdGameName": "Oyuncu3",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 2,
+    "creepScore": 120,
+    "deaths": 4,
+    "kills": 3,
+    "wardScore": 6.58491849899292
+   },
+   "skinID": 0,
+   "skinName": "Yasuo",
+   "summonerName": "Oyuncu3#TR",
+   "team": "ORDER"
+  },
+  {
+   "championName": "Caitlyn",
+   "isBot": false,
+   "isDead": false,
+   "level": 11,
+   "position": "BOTTOM",
+   "rawChampionName": "game_character_displayname_Caitlyn",
+   "rawSkinName": "game_character_displayname_Caitlyn",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu4#TR",
+   "riotIdGameName": "Oyuncu4",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 3,
+    "creepScore": 130,
+    "deaths": 3,
+    "kills": 4,
+    "wardScore": 6.185771465301514
+   },
+   "skinID": 0,
+   "skinName": "Caitlyn",
+   "summonerName": "Oyuncu4#TR",
+   "team": "ORDER"
+  },
+  {
+   "championName": "Pantheon",
+   "isBot": false,
+   "isDead": false,
+   "level": 8,
+   "position": "UTILITY",
+   "rawChampionName": "game_character_displayname_Pantheon",
+   "rawSkinName": "game_character_displayname_Pantheon",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu5#TR",
+   "riotIdGameName": "Oyuncu5",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 5,
+    "creepScore": 0,
+    "deaths": 2,
+    "kills": 6,
+    "wardScore": 24.953683853149414
+   },
+   "skinID": 0,
+   "skinName": "Pantheon",
+   "summonerName": "Oyuncu5#TR",
+   "team": "ORDER"
+  },
+  {
+   "championName": "Jax",
+   "isBot": false,
+   "isDead": false,
+   "level": 12,
+   "position": "TOP",
+   "rawChampionName": "game_character_displayname_Jax",
+   "rawSkinName": "game_character_skin_displayname_Jax_13",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu6#TR",
+   "riotIdGameName": "Oyuncu6",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 0,
+    "creepScore": 80,
+    "deaths": 3,
+    "kills": 4,
+    "wardScore": 10.73963737487793
+   },
+   "skinID": 13,
+   "skinName": "Yüce Asa Jax",
+   "summonerName": "Oyuncu6#TR",
+   "team": "CHAOS"
+  },
+  {
+   "championName": "Master Yi",
+   "isBot": false,
+   "isDead": false,
+   "level": 11,
+   "position": "JUNGLE",
+   "rawChampionName": "game_character_displayname_MasterYi",
+   "rawSkinName": "game_character_skin_displayname_MasterYi_11",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu7#TR",
+   "riotIdGameName": "Oyuncu7",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 1,
+    "creepScore": 110,
+    "deaths": 5,
+    "kills": 4,
+    "wardScore": 11.449369430541992
+   },
+   "skinID": 11,
+   "skinName": "Sonsuz Kılıç Yi",
+   "summonerName": "Oyuncu7#TR",
+   "team": "CHAOS"
+  },
+  {
+   "championName": "Veigar",
+   "isBot": false,
+   "isDead": false,
+   "level": 10,
+   "position": "MIDDLE",
+   "rawChampionName": "game_character_displayname_Veigar",
+   "rawSkinName": "game_character_displayname_Veigar",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu8#TR",
+   "riotIdGameName": "Oyuncu8",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 1,
+    "creepScore": 60,
+    "deaths": 3,
+    "kills": 2,
+    "wardScore": 0
+   },
+   "skinID": 0,
+   "skinName": "Veigar",
+   "summonerName": "Oyuncu8#TR",
+   "team": "CHAOS"
+  },
+  {
+   "championName": "Jhin",
+   "isBot": false,
+   "isDead": true,
+   "level": 9,
+   "position": "BOTTOM",
+   "rawChampionName": "game_character_displayname_Jhin",
+   "rawSkinName": "game_character_displayname_Jhin",
+   "respawnTimer": 7.203187942504883,
+   "riotId": "Oyuncu9#TR",
+   "riotIdGameName": "Oyuncu9",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 2,
+    "creepScore": 110,
+    "deaths": 2,
+    "kills": 3,
+    "wardScore": 8.410407066345215
+   },
+   "skinID": 0,
+   "skinName": "Jhin",
+   "summonerName": "Oyuncu9#TR",
+   "team": "CHAOS"
+  },
+  {
+   "championName": "Blitzcrank",
+   "isBot": false,
+   "isDead": false,
+   "level": 8,
+   "position": "UTILITY",
+   "rawChampionName": "game_character_displayname_Blitzcrank",
+   "rawSkinName": "game_character_displayname_Blitzcrank",
+   "respawnTimer": 0,
+   "riotId": "Oyuncu10#TR",
+   "riotIdGameName": "Oyuncu10",
+   "riotIdTagLine": "TR",
+   "scores": {
+    "assists": 3,
+    "creepScore": 20,
+    "deaths": 4,
+    "kills": 1,
+    "wardScore": 18.957530975341797
+   },
+   "skinID": 0,
+   "skinName": "Blitzcrank",
+   "summonerName": "Oyuncu10#TR",
+   "team": "CHAOS"
+  }
+ ],
+ "events": {
+  "Events": [
+   {
+    "EventID": 0,
+    "EventName": "GameStart",
+    "EventTime": 0.024118749424815178
+   },
+   {
+    "EventID": 1,
+    "EventName": "MinionsSpawning",
+    "EventTime": 30.028902053833008
+   },
+   {
+    "Assisters": [
+     "Oyuncu13#TR"
+    ],
+    "EventID": 2,
+    "EventName": "ChampionKill",
+    "EventTime": 190.0465087890625,
+    "KillerName": "Oyuncu11#TR",
+    "VictimName": "Oyuncu12#TR"
+   },
+   {
+    "EventID": 3,
+    "EventName": "FirstBlood",
+    "EventTime": 190.0465087890625,
+    "Recipient": "M4A1"
+   },
+   {
+    "Assisters": [],
+    "EventID": 4,
+    "EventName": "ChampionKill",
+    "EventTime": 226.35609436035156,
+    "KillerName": "Oyuncu14#TR",
+    "VictimName": "Oyuncu15#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 5,
+    "EventName": "ChampionKill",
+    "EventTime": 230.04762268066406,
+    "KillerName": "Oyuncu15#TR",
+    "VictimName": "Oyuncu14#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu18#TR"
+    ],
+    "EventID": 6,
+    "EventName": "ChampionKill",
+    "EventTime": 249.02557373046875,
+    "KillerName": "Oyuncu16#TR",
+    "VictimName": "Oyuncu17#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu19#TR"
+    ],
+    "EventID": 7,
+    "EventName": "ChampionKill",
+    "EventTime": 269.4451904296875,
+    "KillerName": "Oyuncu12#TR",
+    "VictimName": "Oyuncu11#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu20#TR"
+    ],
+    "EventID": 8,
+    "EventName": "ChampionKill",
+    "EventTime": 288.70953369140625,
+    "KillerName": "Oyuncu13#TR",
+    "VictimName": "Oyuncu12#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu13#TR"
+    ],
+    "EventID": 9,
+    "EventName": "ChampionKill",
+    "EventTime": 291.18426513671875,
+    "KillerName": "Oyuncu20#TR",
+    "VictimName": "Oyuncu19#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 10,
+    "EventName": "ChampionKill",
+    "EventTime": 347.6836853027344,
+    "KillerName": "Oyuncu14#TR",
+    "VictimName": "Oyuncu16#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu12#TR"
+    ],
+    "EventID": 11,
+    "EventName": "ChampionKill",
+    "EventTime": 377.1590576171875,
+    "KillerName": "Oyuncu19#TR",
+    "VictimName": "Oyuncu11#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu20#TR"
+    ],
+    "EventID": 12,
+    "EventName": "ChampionKill",
+    "EventTime": 378.1948547363281,
+    "KillerName": "Oyuncu17#TR",
+    "VictimName": "Oyuncu18#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu12#TR"
+    ],
+    "EventID": 13,
+    "EventName": "ChampionKill",
+    "EventTime": 387.70794677734375,
+    "KillerName": "Oyuncu19#TR",
+    "VictimName": "Oyuncu13#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 14,
+    "EventName": "ChampionKill",
+    "EventTime": 444.0771789550781,
+    "KillerName": "Oyuncu15#TR",
+    "VictimName": "Oyuncu11#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu14#TR",
+     "Oyuncu11#TR"
+    ],
+    "EventID": 15,
+    "EventName": "ChampionKill",
+    "EventTime": 455.6739196777344,
+    "KillerName": "Oyuncu20#TR",
+    "VictimName": "Oyuncu15#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu12#TR"
+    ],
+    "EventID": 16,
+    "EventName": "ChampionKill",
+    "EventTime": 470.67620849609375,
+    "KillerName": "Oyuncu19#TR",
+    "VictimName": "Oyuncu13#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu17#TR"
+    ],
+    "EventID": 17,
+    "EventName": "ChampionKill",
+    "EventTime": 502.9395751953125,
+    "KillerName": "Oyuncu20#TR",
+    "VictimName": "Oyuncu16#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu16#TR"
+    ],
+    "EventID": 18,
+    "EventName": "ChampionKill",
+    "EventTime": 505.17791748046875,
+    "KillerName": "Oyuncu18#TR",
+    "VictimName": "Oyuncu17#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 19,
+    "EventName": "ChampionKill",
+    "EventTime": 555.13427734375,
+    "KillerName": "Oyuncu15#TR",
+    "VictimName": "Oyuncu14#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu14#TR",
+     "Oyuncu20#TR"
+    ],
+    "EventID": 20,
+    "EventName": "ChampionKill",
+    "EventTime": 629.2760009765625,
+    "KillerName": "Oyuncu11#TR",
+    "VictimName": "Oyuncu16#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu13#TR"
+    ],
+    "EventID": 21,
+    "EventName": "ChampionKill",
+    "EventTime": 697.454833984375,
+    "KillerName": "Oyuncu17#TR",
+    "VictimName": "Oyuncu12#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu19#TR"
+    ],
+    "EventID": 22,
+    "EventName": "ChampionKill",
+    "EventTime": 711.2603759765625,
+    "KillerName": "Oyuncu16#TR",
+    "VictimName": "Oyuncu20#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 23,
+    "EventName": "ChampionKill",
+    "EventTime": 724.4888916015625,
+    "KillerName": "Oyuncu16#TR",
+    "VictimName": "Oyuncu13#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 24,
+    "EventName": "ChampionKill",
+    "EventTime": 725.5070190429688,
+    "KillerName": "Oyuncu13#TR",
+    "VictimName": "Oyuncu16#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 25,
+    "EventName": "TurretKilled",
+    "EventTime": 758.744384765625,
+    "KillerName": "Oyuncu17#TR",
+    "TurretKilled": "Turret_TChaos_L1_P3_2254202041_0"
+   },
+   {
+    "EventID": 26,
+    "EventName": "FirstBrick",
+    "EventTime": 758.744384765625,
+    "KillerName": "Oyuncu17#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu14#TR"
+    ],
+    "EventID": 27,
+    "EventName": "ChampionKill",
+    "EventTime": 759.7802124023438,
+    "KillerName": "Oyuncu20#TR",
+    "VictimName": "Oyuncu15#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 28,
+    "EventName": "ChampionKill",
+    "EventTime": 786.3870239257812,
+    "KillerName": "Oyuncu17#TR",
+    "VictimName": "Oyuncu18#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu17#TR"
+    ],
+    "EventID": 29,
+    "EventName": "ChampionKill",
+    "EventTime": 786.824951171875,
+    "KillerName": "Oyuncu20#TR",
+    "VictimName": "Oyuncu16#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 30,
+    "EventName": "TurretKilled",
+    "EventTime": 802.4876098632812,
+    "KillerName": "Oyuncu14#TR",
+    "TurretKilled": "Turret_TChaos_L2_P3_2521511112_0"
+   },
+   {
+    "Assisters": [],
+    "EventID": 31,
+    "EventName": "ChampionKill",
+    "EventTime": 834.3112182617188,
+    "KillerName": "Oyuncu16#TR",
+    "VictimName": "Oyuncu17#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 32,
+    "EventName": "HordeKill",
+    "EventTime": 863.0325927734375,
+    "KillerName": "Oyuncu14#TR",
+    "Stolen": "Oyuncu21#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 33,
+    "EventName": "ChampionKill",
+    "EventTime": 865.577880859375,
+    "KillerName": "Oyuncu18#TR",
+    "VictimName": "Oyuncu20#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 34,
+    "EventName": "ChampionKill",
+    "EventTime": 866.1131591796875,
+    "KillerName": "Oyuncu20#TR",
+    "VictimName": "Oyuncu18#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 35,
+    "EventName": "HordeKill",
+    "EventTime": 874.6845703125,
+    "KillerName": "Oyuncu14#TR",
+    "Stolen": "Oyuncu21#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 36,
+    "EventName": "HordeKill",
+    "EventTime": 886.1760864257812,
+    "KillerName": "Oyuncu14#TR",
+    "Stolen": "Oyuncu21#TR"
+   },
+   {
+    "Assisters": [],
+    "EventID": 37,
+    "EventName": "ChampionKill",
+    "EventTime": 915.34326171875,
+    "KillerName": "Oyuncu15#TR",
+    "VictimName": "Oyuncu17#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu20#TR"
+    ],
+    "EventID": 38,
+    "EventName": "ChampionKill",
+    "EventTime": 933.18701171875,
+    "KillerName": "Oyuncu13#TR",
+    "VictimName": "Oyuncu12#TR"
+   },
+   {
+    "Assisters": [
+     "Oyuncu20#TR"
+    ],
+    "EventID": 39,
+    "EventName": "ChampionKill",
+    "EventTime": 942.1481323242188,
+    "KillerName": "Oyuncu13#TR",
+    "VictimName": "Oyuncu19#TR"
+   },
+   {
+    "EventID": 40,
+    "EventName": "Multikill",
+    "EventTime": 942.1481323242188,
+    "KillStreak": 2,
+    "KillerName": "Oyuncu13#TR"
+   }
+  ]
+ },
+ "gameData": {
+  "gameMode": "CLASSIC",
+  "gameTime": 963.112060546875,
+  "mapName": "Map11",
+  "mapNumber": 11,
+  "mapTerrain": "Default"
+ }
+}

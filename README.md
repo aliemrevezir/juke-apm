@@ -1,2 +1,157 @@
-# juke-apm-releases
-Juke APM indirme dosyaları (Mac ve Windows). Kaynak kod burada değil.
+<p align="center">
+  <a href="https://jukelab.app/apm/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-light.svg">
+      <img src="docs/brand/logo-dark.svg" alt="Juke Lab" height="44">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">Juke APM</h1>
+
+<p align="center">
+  <strong>A free, open source APM, EAPM and CPS tracker for MOBA players.</strong><br>
+  Counts your actions while you play, shows them in a tiny overlay and saves every match.
+</p>
+
+<p align="center">
+  <a href="https://github.com/aliemrevezir/juke-apm/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/aliemrevezir/juke-apm?label=release&color=f5c542"></a>
+  <a href="https://github.com/aliemrevezir/juke-apm/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/aliemrevezir/juke-apm/total?color=4aa3ff"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-555">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-3fb950"></a>
+</p>
+
+<p align="center">
+  <a href="https://jukelab.app/apm/"><b>Website</b></a> ·
+  <a href="https://github.com/aliemrevezir/juke-apm/releases/latest"><b>Download</b></a> ·
+  <a href="#build-from-source"><b>Build from source</b></a> ·
+  <a href="https://github.com/aliemrevezir/juke-apm/issues"><b>Report a bug</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/live.webp" alt="Live screen showing 121 actions per minute, 3 clicks per second and a chart of the last 3 minutes" width="720">
+</p>
+
+## Why
+
+Fast hands win trades. Juke APM shows you how fast yours really are, match after match, so you can see your mechanics improve instead of guessing. It works with League of Legends today.
+
+It is a **counter, not a cheat**: it injects nothing, reads no game memory and never presses a key for you.
+
+## Features
+
+| | |
+| --- | --- |
+| ⚡ **Live APM, EAPM and CPS** | Actions in the last 60 seconds, a 10-second burst value, clicks per second and your peak. |
+| 🎯 **In-game overlay** | A small click-through badge with your current APM, how far you are from your own average and your CPS. Toggle with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>. |
+| 🤖 **Automatic recording** | Starts when the match starts, stops when it ends. Nothing to press. |
+| 📈 **Post-match breakdown** | APM over time, pace by game phase (early, mid, late), most pressed keys, keyboard heatmap, left/right click ratio, KDA and result. |
+| 🗂️ **History and stats** | Every match is saved. Daily trend, per-champion averages, win rate. |
+| 🖼️ **Share card** | Save a 1080×1350 picture of your match summary and post it anywhere. |
+| 📤 **CSV export** | Match list, timelines and key counts, ready for a spreadsheet. |
+| 🌍 **English and Turkish** | Switch under Settings › Language. |
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/overlay.webp" alt="Overlay badge showing 84 APM, plus 16 percent against an average of 72, 84 EAPM, 1 CPS and a peak of 126"></td>
+    <td><img src="docs/screenshots/match.webp" alt="Post-match screen with average APM, peak APM, clicks per second and an APM time chart"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/history.webp" alt="Match history table with result, KDA, duration, average and peak APM"></td>
+    <td><img src="docs/screenshots/share-card.webp" alt="Share card with APM, CPS and peak values"></td>
+  </tr>
+</table>
+
+## Download
+
+Get the latest build from **[jukelab.app/apm](https://jukelab.app/apm/)** or straight from [Releases](https://github.com/aliemrevezir/juke-apm/releases/latest).
+
+| Platform | File |
+| --- | --- |
+| macOS (Apple Silicon) | `Juke-APM-mac-arm64.dmg` |
+| Windows 10/11 (64-bit) | `Juke-APM-Setup-win-x64.exe` |
+
+Each release ships a `SHA256SUMS.txt` so you can verify your download.
+
+> **The app is not code-signed yet.**
+> **Windows:** on the SmartScreen prompt click *More info › Run anyway*.
+> **macOS:** right-click the app › *Open*, then allow **Input Monitoring** and **Accessibility** once under System Settings › Privacy & Security so it can count key presses.
+> For the overlay, set the game to **Borderless** window mode.
+
+## Privacy and safety
+
+- **Counts, never logs.** Only how many keys you press and how often you click. Key order is not stored, so typed text cannot be rebuilt.
+- **Read-only match info.** Match data comes from the local data service the game itself provides on `127.0.0.1:2999`. If that misses the result, it is filled in read-only from the local game client.
+- **Your data stays on your machine** as plain JSON files:
+  - macOS: `~/Library/Application Support/juke-apm/`
+  - Windows: `%APPDATA%\juke-apm\`
+- **Anonymous usage counts** (no key data, no match content) can be turned off in Settings.
+
+## How it counts
+
+| Metric | Definition |
+| --- | --- |
+| **Action** | A key press (auto-repeat from holding a key is ignored) or a mouse click. Modifier keys are off by default. |
+| **APM** | Actions in the last 60 seconds. The burst value is the last 10 seconds × 6. |
+| **EAPM** | APM without repeats of the same key or button within 100 ms, which filters right-click spam. |
+| **CPS** | Clicks in the last second, plus a 5-second average. |
+
+Sessions shorter than 60 seconds are dropped. Outside a match the counter still runs but saves nothing, unless you start a manual session from the Live tab.
+
+## Build from source
+
+Requirements: a current Node.js LTS release and npm.
+
+```bash
+git clone https://github.com/aliemrevezir/juke-apm.git
+cd juke-apm
+npm install
+npm run dev
+```
+
+If npm skipped the Electron binary or the `uiohook-napi` prebuild:
+
+```bash
+npm install-scripts approve electron uiohook-napi && node node_modules/electron/install.js
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Run the app with hot reload |
+| `npm test` | Unit tests (Vitest) |
+| `npm run typecheck` | TypeScript checks for main and renderer |
+| `npm run doctor` | Print key and click events for 8 seconds, to debug permissions |
+| `npm run package` | macOS arm64 `.dmg` in `release/` |
+| `npm run package:win` | Windows x64 installer in `release/` |
+| `npx vite -c vite.browser.config.ts` | UI in a browser with mock data, no Electron needed |
+
+### Project layout
+
+```
+src/
+  shared/    pure TypeScript: metrics engine, summaries, live data parser, CSV, i18n
+  main/      Electron main process: input hook, match poller, sessions, storage, overlay, tray
+  preload/   the window.lolapm bridge
+  renderer/  React UI: Live, History, Stats, Settings, overlay, share card
+scripts/     packaging and diagnostics helpers
+```
+
+UI strings live in `src/shared/i18n/en.ts` and `tr.ts`; both must have the same keys and placeholders (`i18n.test.ts` checks this).
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Please open an [issue](https://github.com/aliemrevezir/juke-apm/issues) first for larger changes, and run `npm test` and `npm run typecheck` before sending a PR.
+
+## Part of Juke Lab
+
+[**Juke Lab**](https://jukelab.app) makes small tools for MOBA mechanics. They measure and train; they never touch the game.
+
+- **[Juke APM](https://jukelab.app/apm/)**: this app, free and open source.
+- **[Juke Dodge](https://jukelab.app/dodge/)**: a skillshot dodging and kiting trainer.
+- **[Guides](https://jukelab.app/blog/)**: mechanics guides on APM, reaction time and dodging.
+
+## License
+
+[MIT](LICENSE) © 2026 Ali Emre Vezir
+
+<sub>Juke APM is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</sub>

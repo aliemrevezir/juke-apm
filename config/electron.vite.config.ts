@@ -1,8 +1,6 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
-import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
-
-const root = resolve(__dirname, '..');
+import { rendererAlias, rendererInput, rendererPlugins, root } from './renderer.vite';
 
 export default defineConfig({
   main: {
@@ -16,8 +14,8 @@ export default defineConfig({
     build: { rollupOptions: { input: resolve(root, 'src/preload/index.ts') } }
   },
   renderer: {
-    plugins: [react()],
-    resolve: { alias: { '@shared': resolve(root, 'src/shared'), '@renderer': resolve(root, 'src/renderer') } },
-    build: { rollupOptions: { input: { index: resolve(root, 'src/renderer/index.html'), overlay: resolve(root, 'src/renderer/overlay.html') } } }
+    plugins: rendererPlugins(),
+    resolve: { alias: rendererAlias },
+    build: { rollupOptions: { input: rendererInput } }
   }
 });

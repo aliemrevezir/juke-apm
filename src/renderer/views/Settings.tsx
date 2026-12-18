@@ -3,7 +3,7 @@ import { updateStatusText, useUpdateStatus } from '../components/Update';
 import type { AppState, HookStatus, Settings } from '@shared/types';
 import { LANGS, isLang, t } from '@shared/i18n';
 import { Switch } from '../components/ui';
-import type { AppInfo } from '../../preload/index';
+import type { AppInfo } from '@shared/bridge';
 
 /** Dinleyici durumunun seçili dildeki açıklaması */
 function hookMessage(hook: HookStatus): string {

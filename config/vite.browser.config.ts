@@ -1,14 +1,12 @@
-// Arayüzü Electron olmadan tarayıcıda denemek için: npm run dev:browser
+// Try the UI in a browser without Electron: npm run dev:browser (window.lolapm comes from src/renderer/mock.ts)
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
-
-const root = resolve(__dirname, '..');
+import { rendererAlias, rendererPlugins, rendererRoot, root } from './renderer.vite';
 
 export default defineConfig({
-  root: resolve(root, 'src/renderer'),
-  plugins: [react()],
-  resolve: { alias: { '@shared': resolve(root, 'src/shared'), '@renderer': resolve(root, 'src/renderer') } },
+  root: rendererRoot,
+  plugins: rendererPlugins(),
+  resolve: { alias: rendererAlias },
   server: { port: 5178, strictPort: true, open: false },
   build: { outDir: resolve(root, 'dist-browser'), emptyOutDir: true }
 });

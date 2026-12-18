@@ -1,11 +1,12 @@
 import React from 'react';
 import { getLang, setLang } from '@shared/i18n';
 import { createRoot } from 'react-dom/client';
+import { installBridge } from '../bridge';
 import { Overlay } from './Overlay';
 import './overlay.css';
 
 async function boot() {
-  if (!window.lolapm) await import('../mock');
+  await installBridge();
   setLang((await window.lolapm.getSettings()).language);
   document.documentElement.lang = getLang();
   createRoot(document.getElementById('root')!).render(

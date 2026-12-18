@@ -1,13 +1,13 @@
 /**
  * Tarayıcıda (Electron dışında) arayüzü denemek için sahte API.
- * `window.lolapm` yoksa main.tsx bunu yükler. Üretim paketine girmez (yalnızca tarayıcı modunda import edilir).
+ * `window.lolapm` yoksa bridge/index.ts (installBridge) bunu yükler. Üretim paketine girmez (yalnızca tarayıcı modunda import edilir).
  */
 import type { AppState, MatchRecord, MatchSummary, Settings } from '@shared/types';
 import { DEFAULT_SETTINGS } from '@shared/types';
 import { MetricsEngine, toMatchRecord } from '@shared/metrics/engine';
 import { toSummary } from '@shared/metrics/summarize';
 import codes from '@shared/keycodes.json';
-import type { LolApmApi } from '../preload/index';
+import type { LolApmApi } from '@shared/bridge';
 import { DICTS, isLang, t } from '@shared/i18n';
 import type { UpdateStatus } from '@shared/update';
 

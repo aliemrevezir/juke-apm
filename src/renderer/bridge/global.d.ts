@@ -1,4 +1,4 @@
-import type { LolApmApi } from './index';
+import type { LolApmApi } from '@shared/bridge';
 
 declare global {
   interface Window {

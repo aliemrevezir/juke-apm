@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyboardHeatmap } from '../components/KeyboardHeatmap';
 import { Insights } from '../components/Insights';
-import type { KeyTotals } from '../../preload/index';
+import type { KeyTotals } from '@shared/bridge';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { aggregateByChampion, overall, trendByDay } from '@shared/metrics/summarize';
 import { useMatches } from '../hooks';

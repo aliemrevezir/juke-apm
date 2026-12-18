@@ -4,7 +4,7 @@ import { LiveView } from './views/Live';
 import { HistoryView } from './views/History';
 import { StatsView } from './views/Stats';
 import { SettingsView } from './views/Settings';
-import type { Toast } from '../preload/index';
+import type { Toast } from '@shared/bridge';
 import { t, type MessageKey } from '@shared/i18n';
 import { useLang } from './lang';
 import { UpdateBanner, useUpdateStatus } from './components/Update';

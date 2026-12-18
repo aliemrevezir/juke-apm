@@ -9,6 +9,7 @@ import { toSummary } from '@shared/metrics/summarize';
 import codes from '@shared/keycodes.json';
 import type { LolApmApi } from '../preload/index';
 import { DICTS, isLang, t } from '@shared/i18n';
+import type { UpdateStatus } from '@shared/update';
 
 const K = codes as Record<string, number>;
 
@@ -141,6 +142,14 @@ const on = (ch: string) => (cb: (p: never) => void) => {
   };
 };
 const emit = (ch: string, p?: unknown) => (listeners[ch] ?? []).forEach((cb) => cb(p));
+const mockUpdate: UpdateStatus = new URLSearchParams(location.search).has('update')
+  ? {
+      state: 'available',
+      current: '0.1.0-mock',
+      checkedAt: Date.now(),
+      latest: { version: '0.2.0', pageUrl: '#', downloadUrl: '#', notes: 'New: update check and a steadier listener on macOS.', publishedAt: null }
+    }
+  : { state: 'up-to-date', current: '0.1.0-mock', checkedAt: Date.now() };
 
 // Sahte aksiyonlar: dalgalı yoğunluk. ?shots: gerçek maça yakın hız (~90 APM, geçmiş ortalamanın biraz üstü)
 const RATE = SHOTS ? 0.19 : 1;
@@ -237,7 +246,18 @@ const api: LolApmApi = {
   restartHook: async () => ({ state: 'running', eventsSeen: true }),
   openPermissionSettings: async () => undefined,
   appInfo: async () => ({ version: '0.1.0-mock', logPath: '/mock/juke-apm.log', userData: '/mock/userData', electron: 'tarayıcı', platform: navigator.platform, overlayHotkey: { label: '⌃⇧O', registered: true } }),
-  openLog: async () => undefined
+  openLog: async () => undefined,
+  // ?update: güncelleme bandını göstermek için sahte yeni sürüm
+  getUpdateStatus: async () => mockUpdate,
+  checkForUpdates: async () => {
+    emit('update:status', { state: 'checking', current: mockUpdate.current });
+    await new Promise((r) => setTimeout(r, 600));
+    emit('update:status', mockUpdate);
+    return mockUpdate;
+  },
+  downloadUpdate: async () => true,
+  openUpdateNotes: async () => undefined,
+  onUpdateStatus: on('update:status')
 };
 
 window.lolapm = api;

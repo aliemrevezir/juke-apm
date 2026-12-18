@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppState, ClickCounts, HookStatus, MatchRecord, MatchSummary, Settings } from '@shared/types';
+import type { UpdateStatus } from '@shared/update';
 
 export interface KeyTotals {
   keyCounts: Record<string, number>;
@@ -57,7 +58,14 @@ const api = {
   restartHook: (): Promise<HookStatus> => ipcRenderer.invoke('hook:restart'),
   openPermissionSettings: (pane: 'input' | 'accessibility'): Promise<void> => ipcRenderer.invoke('hook:openPermissionSettings', pane),
   appInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
-  openLog: (): Promise<void> => ipcRenderer.invoke('app:openLog')
+  openLog: (): Promise<void> => ipcRenderer.invoke('app:openLog'),
+
+  getUpdateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:get'),
+  checkForUpdates: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
+  /** Yeni sürümün kurulum dosyasını tarayıcıda indirir */
+  downloadUpdate: (): Promise<boolean> => ipcRenderer.invoke('update:download'),
+  openUpdateNotes: (): Promise<void> => ipcRenderer.invoke('update:openNotes'),
+  onUpdateStatus: (cb: (s: UpdateStatus) => void) => on<UpdateStatus>('update:status', cb)
 };
 
 export type LolApmApi = typeof api;

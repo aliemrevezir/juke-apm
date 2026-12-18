@@ -18,7 +18,7 @@ export const POSTHOG_PROJECT_KEY = 'phc_xyBSXXa7tuwmkwAhNStohCVxEEiVh4ty2sjQQi6b
 const CAPTURE_PATH = '/i/v0/e/';
 const TIMEOUT_MS = 5_000;
 
-export type AnalyticsEvent = 'app_opened' | 'match_started' | 'match_ended' | 'share_card_saved';
+export type AnalyticsEvent = 'app_opened' | 'app_updated' | 'match_started' | 'match_ended' | 'share_card_saved' | 'update_available' | 'update_download_clicked';
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
 
@@ -92,4 +92,27 @@ export function loadOrCreateDistinctId(userData: string): string {
     log('analitik: kimlik yazılamadı', String(e));
   }
   return id;
+}
+
+/**
+ * Bu açılıştaki sürümü <userData>/last-version'a yazar, öncekini döndürür.
+ * - previous null: ilk kayıt (yeni kurulum ya da bu özellikten önceki bir sürümden gelen kullanıcı)
+ * - previous !== current: kullanıcı sürüm değiştirdi (güncelleme ya da geri dönüş)
+ */
+export function recordAppVersion(userData: string, current: string): { previous: string | null; changed: boolean } {
+  const p = join(userData, 'last-version');
+  let previous: string | null = null;
+  try {
+    if (existsSync(p)) previous = readFileSync(p, 'utf8').trim() || null;
+  } catch {
+    // okunamadı: ilk kayıt say
+  }
+  if (previous !== current) {
+    try {
+      writeFileSync(p, current);
+    } catch (e) {
+      log('sürüm kaydı yazılamadı', String(e));
+    }
+  }
+  return { previous, changed: previous !== null && previous !== current };
 }

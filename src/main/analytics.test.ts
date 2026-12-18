@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./log', () => ({ log: () => undefined }));
 
-import { Analytics, POSTHOG_HOST, POSTHOG_PROJECT_KEY, loadOrCreateDistinctId } from './analytics';
+import { Analytics, POSTHOG_HOST, POSTHOG_PROJECT_KEY, loadOrCreateDistinctId, recordAppVersion } from './analytics';
 
 const fixedNow = () => new Date('2026-12-02T13:00:00.000Z');
 
@@ -60,5 +60,16 @@ describe('loadOrCreateDistinctId', () => {
     const dir = mkdtempSync(join(tmpdir(), 'apm-an-'));
     writeFileSync(join(dir, 'analytics-id'), 'bozuk');
     expect(loadOrCreateDistinctId(dir)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe('recordAppVersion', () => {
+  it('ilk açılışta önceki yok, sonra sürüm değişimini bildirir', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'juke-ver-'));
+    expect(recordAppVersion(dir, '0.1.1')).toEqual({ previous: null, changed: false });
+    expect(recordAppVersion(dir, '0.1.1')).toEqual({ previous: '0.1.1', changed: false });
+    expect(recordAppVersion(dir, '0.2.0')).toEqual({ previous: '0.1.1', changed: true });
+    expect(readFileSync(join(dir, 'last-version'), 'utf8')).toBe('0.2.0');
+    expect(recordAppVersion(dir, '0.2.0')).toEqual({ previous: '0.2.0', changed: false });
   });
 });

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { updateStatusText, useUpdateStatus } from '../components/Update';
 import type { AppState, HookStatus, Settings } from '@shared/types';
 import { LANGS, isLang, t } from '@shared/i18n';
 import { Switch } from '../components/ui';
@@ -73,6 +74,7 @@ function hookStateText(state: AppState | null, isMac: boolean): string {
 export function SettingsView({ state }: { state: AppState | null }) {
   const [s, setS] = useState<Settings | null>(state?.settings ?? null);
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const update = useUpdateStatus();
   // Bilgi gelene kadar mac varsay (mevcut davranış); Windows'ta macOS'a özel satırlar gizlenir
   const isMac = (info?.platform ?? 'darwin') === 'darwin';
   useEffect(() => {
@@ -157,13 +159,25 @@ export function SettingsView({ state }: { state: AppState | null }) {
 
       <h2>{t('settings.about')}</h2>
       <div className="card">
-        <Row title={`Juke APM ${info?.version ?? ''}`} desc={t('settings.aboutDesc', { electron: info?.electron ?? '', platform: info?.platform ?? '' })}>
+        <Row title={`Juke APM ${info?.version ?? ''} · ${t('brand.beta')}`} desc={t('settings.aboutDesc', { electron: info?.electron ?? '', platform: info?.platform ?? '' })}>
           <div className="row">
             <button className="btn sm" onClick={() => void window.lolapm.openMatchesFolder()}>
               {t('settings.dataFolder')}
             </button>
             <button className="btn sm" onClick={() => void window.lolapm.openLog()}>
               {t('settings.logFile')}
+            </button>
+          </div>
+        </Row>
+        <Row title={t('settings.updates')} desc={updateStatusText(update)}>
+          <div className="row">
+            {update?.state === 'available' && (
+              <button className="btn sm primary" onClick={() => void window.lolapm.downloadUpdate()}>
+                {t('update.download')}
+              </button>
+            )}
+            <button className="btn sm" disabled={update?.state === 'checking'} onClick={() => void window.lolapm.checkForUpdates()}>
+              {t('settings.checkUpdates')}
             </button>
           </div>
         </Row>

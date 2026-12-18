@@ -19,6 +19,7 @@ import { initLog, log } from './log';
 import { migrateLegacyData } from './migrate';
 import { Analytics, loadOrCreateDistinctId, recordAppVersion } from './analytics';
 import { TRAY_ICON_16, TRAY_ICON_32 } from './trayIcon';
+import { shouldStartHidden } from './startup';
 import { isLang, setLang, t } from '@shared/i18n';
 import { isTrustedReleaseUrl, type UpdateStatus } from '@shared/update';
 import { UpdateChecker } from './update';
@@ -82,6 +83,8 @@ function createWindow(): BrowserWindow {
 }
 
 function showWindow(): void {
+  // Gizli başlatmada gizlenen Dock simgesi pencereyle birlikte geri gelsin
+  if (process.platform === 'darwin') void app.dock?.show();
   if (!win) win = createWindow();
   if (win.isMinimized()) win.restore();
   win.show();
@@ -375,7 +378,14 @@ async function main(): Promise<void> {
   if (settings.get().launchAtLogin) applyLoginItem(true);
   log('dinleme modu', { listenAlways: settings.get().listenAlways, hook: hook.getStatus().state });
   createTray();
-  win = createWindow();
+  // `--hidden`: pencere ve Dock simgesi olmadan, yalnız tepside başla (tepsiden "Aç" ile pencere gelir)
+  const startHidden = shouldStartHidden(process.argv) && tray !== null;
+  log('başlangıç', { hidden: startHidden });
+  if (startHidden) {
+    if (process.platform === 'darwin') app.dock?.hide();
+  } else {
+    win = createWindow();
+  }
 
   app.on('activate', () => showWindow());
   const shutdown = (): void => {

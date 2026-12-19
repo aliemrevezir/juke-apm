@@ -51,6 +51,7 @@ fn main() {
 
     app.run(|handle, event| {
         // macOS: clicking the Dock icon brings back a hidden window.
+        #[cfg(target_os = "macos")]
         if let RunEvent::Reopen { has_visible_windows: false, .. } = event {
             window::show_main(handle);
         }

@@ -20,6 +20,9 @@
     "dev:browser": "vite -c config/vite.browser.config.ts",
     "build": "electron-vite build -c config/electron.vite.config.ts",
     "build:renderer": "vite build -c config/vite.renderer.config.ts",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build --no-bundle",
     "preview": "electron-vite preview -c config/electron.vite.config.ts",
     "start": "electron-vite preview -c config/electron.vite.config.ts",
     "typecheck": "tsc --noEmit -p config/tsconfig.node.json && tsc --noEmit -p config/tsconfig.web.json",
@@ -35,7 +38,8 @@
     "uiohook-napi": "^1.5.5"
   },
   "devDependencies": {
-    "recharts": "^3.10.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -45,6 +49,7 @@
     "electron-vite": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "recharts": "^3.10.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.1.0"

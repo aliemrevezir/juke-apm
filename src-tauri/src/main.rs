@@ -50,6 +50,7 @@ fn main() {
         .expect("failed to build the Tauri app");
 
     app.run(|handle, event| {
+        let _ = &handle; // only the macOS arm below uses it
         // macOS: clicking the Dock icon brings back a hidden window.
         #[cfg(target_os = "macos")]
         if let RunEvent::Reopen { has_visible_windows: false, .. } = event {

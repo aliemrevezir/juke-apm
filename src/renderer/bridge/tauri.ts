@@ -1,16 +1,16 @@
 /**
  * `window.lolapm` on top of Tauri invoke/listen (docs/tauri-migration-plan.md, section 4.4).
  *
- * Phase 2 covers the read path: settings, match list and records, key totals, app info, opening the matches
- * folder and the log. Everything else answers like an idle app (no live counting, nothing written) until
- * the phase that ports it; those methods are marked "phase N".
+ * Covered so far: the read path (phase 2), live counting from the Rust core, manual sessions and the
+ * input permission flow (phase 3). Everything else answers like an idle app until the phase that ports
+ * it; those methods are marked "phase N".
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { AppInfo, BridgeEvent, KeyTotals, LolApmApi, Unsubscribe } from '@shared/bridge';
 import type { AppState, HookStatus, MatchRecord, MatchSummary, Settings } from '@shared/types';
 import type { UpdateStatus } from '@shared/update';
-import { MetricsEngine } from '@shared/metrics/engine';
+import { translateToast, type CoreToast } from './toast';
 
 /** Subscribes to a backend event; the returned function also works before `listen` has resolved. */
 function on<T>(event: BridgeEvent, cb: (payload: T) => void): Unsubscribe {
@@ -26,20 +26,6 @@ function on<T>(event: BridgeEvent, cb: (payload: T) => void): Unsubscribe {
   };
 }
 
-const idleEngine = new MetricsEngine();
-
-/** What an app that is not listening and not in a match reports (phase 3 replaces it with the Rust core). */
-async function idleState(): Promise<AppState> {
-  return {
-    live: idleEngine.tick(Date.now()),
-    hook: { state: 'stopped' },
-    liveClient: { inGame: false, lastError: null, game: null },
-    focus: { known: false, isLoL: false, app: '' },
-    focusPaused: false,
-    settings: await invoke<Settings>('settings_get')
-  };
-}
-
 let version = '';
 const updateStatus = async (): Promise<UpdateStatus> => {
   version ||= (await invoke<AppInfo>('app_info')).version;
@@ -47,14 +33,14 @@ const updateStatus = async (): Promise<UpdateStatus> => {
 };
 
 const api: LolApmApi = {
-  getState: idleState, // phase 3
+  getState: () => invoke<AppState>('state_get'),
   onState: (cb) => on<AppState>('state:update', cb),
   onSessionChanged: (cb) => on<void>('session:changed', cb),
   onMatchesChanged: (cb) => on<void>('matches:changed', cb),
   onSettingsChanged: (cb) => on<Settings>('settings:changed', cb),
   onHookStatus: (cb) => on<HookStatus>('hook:status', cb),
   onLiveClientStatus: (cb) => on<void>('liveclient:status', cb),
-  onToast: (cb) => on('toast', cb),
+  onToast: (cb) => on<CoreToast>('toast', (raw) => cb(translateToast(raw))),
 
   listMatches: () => invoke<MatchSummary[]>('matches_list'),
   getMatch: (id) => invoke<MatchRecord | null>('matches_get', { id }),
@@ -65,15 +51,15 @@ const api: LolApmApi = {
   exportAllCsv: async () => false, // phase 6
   saveShareCard: async () => false, // phase 6
 
-  startManual: async () => false, // phase 3
-  stopManual: async () => false, // phase 3
+  startManual: () => invoke<boolean>('session_start_manual'),
+  stopManual: () => invoke<boolean>('session_stop_manual'),
 
   getSettings: () => invoke<Settings>('settings_get'),
   // phase 4: read-only until then, so the stored settings are returned unchanged
   updateSettings: () => invoke<Settings>('settings_get'),
 
-  restartHook: async () => ({ state: 'stopped' }), // phase 3
-  openPermissionSettings: async () => undefined, // phase 3
+  restartHook: () => invoke<HookStatus>('hook_restart'),
+  openPermissionSettings: (pane) => invoke<void>('hook_open_permission_settings', { pane }),
   appInfo: () => invoke<AppInfo>('app_info'),
   openLog: () => invoke<void>('app_open_log'),
 

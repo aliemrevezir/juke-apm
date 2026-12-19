@@ -1730,6 +1730,7 @@ dependencies = [
 name = "juke-apm"
 version = "0.2.0"
 dependencies = [
+ "cc",
  "dirs 6.0.0",
  "serde",
  "serde_json",

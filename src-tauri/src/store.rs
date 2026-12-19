@@ -1,9 +1,9 @@
-//! Read side of the Electron build's storage (`src/main/storage/store.ts`):
+//! Twin of the Electron build's storage (`src/main/storage/store.ts`):
 //! `<data>/matches/<id>.json` (full record), `<data>/matches/index.json` (summaries), `<data>/settings.json`.
 //!
-//! Phase 2 only reads. Records and summaries are passed through as JSON, so every field the Electron build
-//! writes reaches the UI unchanged. Writing, and rebuilding a broken index (which needs the `toSummary`
-//! twin), come in phases 3 and 4.
+//! Records and summaries are kept as JSON values, so every field the Electron build writes survives a round
+//! trip, and new files are written in the same compact `JSON.stringify` form with an atomic tmp + rename.
+//! Settings are still read-only here (phase 4).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,10 +11,12 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::engine::to_summary;
 use crate::log::log;
 
 pub struct MatchStore {
     dir: PathBuf,
+    index: Vec<Value>,
 }
 
 /// Sum of key presses and clicks over every stored match (`matches:keyTotals`).
@@ -40,8 +42,12 @@ pub fn is_valid_id(id: &str) -> bool {
 }
 
 impl MatchStore {
-    pub fn new(data: &Path) -> Self {
-        Self { dir: data.join("matches") }
+    /// Loads the index; rebuilds it from the record files when it is missing, broken or out of step,
+    /// as `MatchStore.load()` does.
+    pub fn open(data: &Path) -> Self {
+        let mut store = Self { dir: data.join("matches"), index: Vec::new() };
+        store.load();
+        store
     }
 
     pub fn dir(&self) -> &Path {
@@ -50,27 +56,9 @@ impl MatchStore {
 
     /// Summaries, newest first (by `startedAt`).
     pub fn list(&self) -> Vec<Value> {
-        let index_path = self.dir.join("index.json");
-        let mut index = match std::fs::read_to_string(&index_path) {
-            Ok(text) => match serde_json::from_str::<Vec<Value>>(&text) {
-                Ok(v) => v,
-                Err(e) => {
-                    log(format!("store: index unreadable, list is empty until the index is rebuilt: {e}"));
-                    return Vec::new();
-                }
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-            Err(e) => {
-                log(format!("store: index unreadable: {e}"));
-                return Vec::new();
-            }
-        };
-        let files = self.record_file_count();
-        if files != index.len() {
-            log(format!("store: index has {} entries but {files} record files (rebuild needs phase 3)", index.len()));
-        }
-        index.sort_by(|a, b| started_at(b).cmp(started_at(a)));
-        index
+        let mut out = self.index.clone();
+        out.sort_by(|a, b| started_at(b).cmp(started_at(a)));
+        out
     }
 
     pub fn get(&self, id: &str) -> Option<Value> {
@@ -86,6 +74,21 @@ impl MatchStore {
                 None
             }
         }
+    }
+
+    /// Writes the record and updates the index. Returns the summary.
+    pub fn save(&mut self, rec: &Value) -> std::io::Result<Value> {
+        let id = rec.get("id").and_then(Value::as_str).filter(|id| is_valid_id(id)).ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "record has no valid id")
+        })?;
+        std::fs::create_dir_all(&self.dir)?;
+        write_atomic(&self.dir.join(format!("{id}.json")), &serde_json::to_string(rec)?)?;
+        let summary = to_summary(rec);
+        self.index.retain(|s| s.get("id").and_then(Value::as_str) != Some(id));
+        self.index.push(summary.clone());
+        self.write_index()?;
+        log(format!("store: saved {id}"));
+        Ok(summary)
     }
 
     pub fn key_totals(&self) -> KeyTotals {
@@ -108,19 +111,72 @@ impl MatchStore {
         totals
     }
 
-    fn record_file_count(&self) -> usize {
-        std::fs::read_dir(&self.dir)
+    fn load(&mut self) {
+        let index_path = self.dir.join("index.json");
+        if !self.dir.is_dir() {
+            return; // nothing recorded yet; the folder is created on the first save
+        }
+        match std::fs::read_to_string(&index_path) {
+            Ok(text) => match serde_json::from_str::<Vec<Value>>(&text) {
+                Ok(index) => {
+                    let files = self.record_files().len();
+                    self.index = index;
+                    if files != self.index.len() {
+                        log(format!("store: index has {} entries but {files} record files, rebuilding", self.index.len()));
+                        self.rebuild_index();
+                    }
+                }
+                Err(e) => {
+                    log(format!("store: index unreadable, rebuilding: {e}"));
+                    self.rebuild_index();
+                }
+            },
+            Err(_) => self.rebuild_index(),
+        }
+    }
+
+    fn rebuild_index(&mut self) {
+        let mut out = Vec::new();
+        for path in self.record_files() {
+            match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
+                Ok(rec) => out.push(to_summary(&rec)),
+                Err(e) => log(format!("store: skipped while rebuilding the index {}: {e}", path.display())),
+            }
+        }
+        self.index = out;
+        if let Err(e) = self.write_index() {
+            log(format!("store: could not write the rebuilt index: {e}"));
+        }
+    }
+
+    fn write_index(&self) -> std::io::Result<()> {
+        write_atomic(&self.dir.join("index.json"), &serde_json::to_string(&self.index)?)
+    }
+
+    fn record_files(&self) -> Vec<PathBuf> {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&self.dir)
             .map(|it| {
                 it.filter_map(Result::ok)
-                    .filter(|e| {
-                        let name = e.file_name();
-                        let name = name.to_string_lossy();
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                         name.ends_with(".json") && name != "index.json"
                     })
-                    .count()
+                    .collect()
             })
-            .unwrap_or(0)
+            .unwrap_or_default();
+        files.sort();
+        files
     }
+}
+
+/// `writeAtomic`: write `<path>.tmp`, then rename over the target.
+fn write_atomic(path: &Path, data: &str) -> std::io::Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    std::fs::write(&tmp, data)?;
+    std::fs::rename(&tmp, path)
 }
 
 fn started_at(v: &Value) -> &str {
@@ -194,7 +250,7 @@ mod tests {
         write(&m, "b.json", &b);
         write(&m, "index.json", &json!([{ "id": "a", "startedAt": "2026-12-01T10:00:00.000Z" }, { "id": "b", "startedAt": "2026-12-02T10:00:00.000Z" }]));
 
-        let store = MatchStore::new(tmp.path());
+        let store = MatchStore::open(tmp.path());
         let ids: Vec<_> = store.list().iter().map(|s| s["id"].as_str().unwrap().to_owned()).collect();
         assert_eq!(ids, ["b", "a"]);
         assert_eq!(store.get("a"), Some(a));
@@ -210,7 +266,7 @@ mod tests {
         write(&m, "b.json", &record("b", "2026-12-02T10:00:00.000Z", json!({ "Q": 1, "W": 5 }), 4));
         write(&m, "index.json", &json!([{ "id": "a", "startedAt": "1" }, { "id": "b", "startedAt": "2" }, { "id": "gone", "startedAt": "3" }]));
 
-        let t = MatchStore::new(tmp.path()).key_totals();
+        let t = MatchStore::open(tmp.path()).key_totals();
         assert_eq!(t.games, 2);
         assert_eq!(t.key_counts.get("Q"), Some(&4.0));
         assert_eq!(t.key_counts.get("W"), Some(&5.0));
@@ -222,19 +278,47 @@ mod tests {
     #[test]
     fn empty_or_missing_data_folder_gives_an_empty_list() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = MatchStore::new(&tmp.path().join("nothing-here"));
+        let store = MatchStore::open(&tmp.path().join("nothing-here"));
         assert!(store.list().is_empty());
         assert_eq!(store.key_totals().games, 0);
-        assert!(!tmp.path().join("nothing-here").exists(), "reading never creates folders");
+        assert!(!tmp.path().join("nothing-here").exists(), "opening an empty data folder creates nothing");
     }
 
     #[test]
-    fn broken_index_gives_an_empty_list() {
+    fn broken_or_stale_index_is_rebuilt_from_the_records() {
         let tmp = tempfile::tempdir().unwrap();
         let m = tmp.path().join("matches");
-        std::fs::create_dir_all(&m).unwrap();
+        write(&m, "a.json", &record("a", "2026-12-01T10:00:00.000Z", json!({ "Q": 3 }), 1));
         std::fs::write(m.join("index.json"), "{not json").unwrap();
-        assert!(MatchStore::new(tmp.path()).list().is_empty());
+        let ids: Vec<_> = MatchStore::open(tmp.path()).list().iter().map(|s| s["id"].clone()).collect();
+        assert_eq!(ids, [json!("a")]);
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(m.join("index.json")).unwrap()).unwrap();
+        assert_eq!(written[0]["id"], "a");
+
+        // one record more than the index lists
+        write(&m, "b.json", &record("b", "2026-12-02T10:00:00.000Z", json!({}), 0));
+        assert_eq!(MatchStore::open(tmp.path()).list().len(), 2);
+    }
+
+    #[test]
+    fn save_writes_the_record_and_the_index_atomically() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut store = MatchStore::open(tmp.path());
+        let rec = record("2026-12-19T00-00-00-000Z-manual", "2026-12-19T00:00:00.000Z", json!({ "4": 1, "Q": 2 }), 3);
+        let summary = store.save(&rec).unwrap();
+        assert_eq!(summary["id"], "2026-12-19T00-00-00-000Z-manual");
+
+        let m = tmp.path().join("matches");
+        let text = std::fs::read_to_string(m.join("2026-12-19T00-00-00-000Z-manual.json")).unwrap();
+        assert_eq!(text, serde_json::to_string(&rec).unwrap(), "compact JSON, like JSON.stringify");
+        assert!(!m.join("index.json.tmp").exists());
+        let reopened = MatchStore::open(tmp.path());
+        assert_eq!(reopened.list(), vec![summary.clone()]);
+
+        // saving the same id again replaces the index entry
+        store.save(&rec).unwrap();
+        assert_eq!(MatchStore::open(tmp.path()).list().len(), 1);
+        assert!(store.save(&json!({ "id": "../x" })).is_err());
     }
 
     #[test]

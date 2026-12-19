@@ -4,8 +4,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::log::log;
-use crate::store::load_settings;
-use crate::AppPaths;
+use crate::core::Core;
 
 pub const MAIN: &str = "main";
 
@@ -55,8 +54,8 @@ fn create_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
         if let WindowEvent::CloseRequested { api, .. } = event {
             // Like Electron: with "keep running in tray" on, closing only hides the window.
             // The tray itself comes in phase 5; until then the Dock icon or a second launch brings it back.
-            let data = &handle.state::<AppPaths>().data;
-            if load_settings(data).get("keepRunningInTray").and_then(|v| v.as_bool()).unwrap_or(true) {
+            let keep = handle.try_state::<std::sync::Arc<Core>>().map(|c| c.settings());
+            if keep.and_then(|s| s.get("keepRunningInTray").and_then(|v| v.as_bool())).unwrap_or(true) {
                 api.prevent_close();
                 if let Some(w) = handle.get_webview_window(MAIN) {
                     let _ = w.hide();

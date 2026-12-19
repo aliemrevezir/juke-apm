@@ -1,0 +1,31 @@
+[package]
+name = "juke-apm"
+version = "0.2.0"
+description = "Juke APM, Tauri shell (migration in progress, see docs/tauri-migration-plan.md)"
+authors = ["Ali Emre Vezir"]
+license = "MIT"
+repository = "https://github.com/aliemrevezir/juke-apm"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+dirs = "6"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Same release profile the spike measured its sizes with
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

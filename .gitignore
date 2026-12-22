@@ -9,3 +9,5 @@ fixtures/live/
 .env
 .env.*
 !.env.example
+dist-browser/
+dist-renderer/

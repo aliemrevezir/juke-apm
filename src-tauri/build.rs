@@ -1,3 +1,45 @@
+// Compiles libuiohook (vendor/libuiohook, LGPL-3.0) statically with `cc`; Rust calls it over FFI.
+// Defines and linked frameworks match uiohook-napi's binding.gyp, which the Electron build uses.
 fn main() {
-    tauri_build::build()
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
+    let v = "vendor/libuiohook";
+
+    let mut b = cc::Build::new();
+    b.include(format!("{v}/include"))
+        .include(format!("{v}/src"))
+        .file(format!("{v}/src/logger.c"))
+        .file("native/shim.c")
+        .warnings(false);
+
+    let platform_dir = match os.as_str() {
+        "macos" => {
+            for d in ["__MACOSX_CORE__", "USE_IOKIT", "USE_APPLICATION_SERVICES", "USE_OBJC"] {
+                b.define(d, None);
+            }
+            b.file("native/shim_mac.m");
+            for f in ["IOKit", "Carbon", "ApplicationServices", "AppKit", "CoreFoundation"] {
+                println!("cargo:rustc-link-lib=framework={f}");
+            }
+            "darwin"
+        }
+        "windows" => {
+            // SetWindowsHookEx / GetMessage / EnumDisplayMonitors
+            println!("cargo:rustc-link-lib=user32");
+            println!("cargo:rustc-link-lib=advapi32");
+            "windows"
+        }
+        other => panic!("Juke APM builds for macOS and Windows only, not {other}"),
+    };
+
+    b.include(format!("{v}/src/{platform_dir}"));
+    for f in ["input_helper.c", "input_hook.c", "post_event.c", "system_properties.c"] {
+        b.file(format!("{v}/src/{platform_dir}/{f}"));
+    }
+    b.compile("uiohook");
+
+    println!("cargo:rerun-if-changed=native");
+    println!("cargo:rerun-if-changed=vendor");
+    println!("cargo:rerun-if-changed=../src/shared/keycodes.json");
+
+    tauri_build::build();
 }

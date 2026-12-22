@@ -1,6 +1,6 @@
 [package]
 name = "juke-apm"
-version = "0.2.0"
+version = "0.3.0"
 description = "Juke APM, Tauri shell (migration in progress, see docs/tauri-migration-plan.md)"
 authors = ["Ali Emre Vezir"]
 license = "MIT"

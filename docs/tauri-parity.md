@@ -68,7 +68,7 @@ Before the cut-over:
    with the game.
 2. Installing over the Electron app on macOS: does the Accessibility permission carry over? The signature requirement
    is identical, so it should.
-3. The version number is still 0.2.0. An app with the same number would not be offered as an update.
+3. The version number 0.3.0 is a proposal until the release is approved.
 
 To check by hand on macOS:
 

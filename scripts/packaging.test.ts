@@ -34,6 +34,19 @@ describe('release files', () => {
   });
 });
 
+describe('version', () => {
+  it('is the same everywhere: the update check compares it with the latest release', () => {
+    const root = (file: string): string => readFileSync(resolve(__dirname, '..', file), 'utf8');
+    const { version } = JSON.parse(root('package.json'));
+    const lock = JSON.parse(root('package-lock.json'));
+    expect([lock.version, lock.packages[''].version]).toEqual([version, version]);
+    expect(read('Cargo.toml')).toContain(`name = "juke-apm"\nversion = "${version}"`);
+    expect(read('Cargo.lock')).toContain(`name = "juke-apm"\nversion = "${version}"`);
+    // The bundles and the app itself (package_info) take it from package.json
+    expect(JSON.parse(read('tauri.conf.json')).version).toBe('../package.json');
+  });
+});
+
 describe('Windows installer hook', () => {
   const hooks = read('windows/hooks.nsh');
 

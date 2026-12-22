@@ -101,7 +101,8 @@ impl FocusWatcher {
     }
 }
 
-/// Asks the system. Fast (no child process), but not free: call it once a second.
+/// Asks the system. On macOS the main thread does the reading, for at most 0.5 s (see native/shim_mac.m), so
+/// call this from another thread, once a second.
 pub fn read_front_app() -> Reading {
     extern "C" {
         /// 1: `id` and `name` are filled in (UTF-8, NUL-terminated). 0: nothing is in front. -1: failed.
@@ -180,7 +181,7 @@ mod tests {
 
     #[test]
     fn the_system_call_answers() {
-        // CI runners may have nothing in front; it only must not crash or return broken text
+        // Here nothing runs the main loop, so macOS answers with a failure. It only must not hang or crash.
         if let Reading::App { id, name } = read_front_app() {
             assert!(!id.contains('\0') && !name.contains('\0'));
         }

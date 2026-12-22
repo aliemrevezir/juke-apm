@@ -15,6 +15,39 @@ describe('parseLsappinfo', () => {
   });
 });
 
+describe('parseLsappinfo (newer macOS key names)', () => {
+  it('reads bundleID with or without quotes around the key', () => {
+    expect(parseLsappinfo('bundleID="com.riotgames.LeagueofLegends.GameClient"\nname="League of Legends"\n')).toEqual({
+      app: 'League of Legends',
+      bundleId: 'com.riotgames.LeagueofLegends.GameClient',
+      isLoL: true
+    });
+    expect(parseLsappinfo('    "bundleID" = "com.brave.Browser"\n')).toMatchObject({ bundleId: 'com.brave.Browser', isLoL: false });
+  });
+});
+
+describe('FocusWatcher (macOS)', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  function make(info: () => string) {
+    return new FocusWatcher(2, { platform: 'darwin', run: async (_cmd, args) => (args[0] === 'front' ? 'ASN:0x0-0x1001:\n' : info()) });
+  }
+
+  it('turns the filter off when the output has no bundle id, and recovers', async () => {
+    let out = 'bundleID="com.brave.Browser"\n';
+    const w = make(() => out);
+    w.start();
+    await settle();
+    expect(w.getState()).toMatchObject({ known: true, isLoL: false });
+    out = 'someNewKey="com.riotgames.LeagueofLegends.GameClient"\n';
+    await settle();
+    expect(w.getState()).toEqual({ known: false, isLoL: true, app: '', bundleId: '' });
+    out = 'bundleID="com.riotgames.LeagueofLegends.GameClient"\n';
+    await settle();
+    expect(w.getState()).toMatchObject({ known: true, isLoL: true });
+    w.stop();
+  });
+});
+
 describe('FocusWatcher.setState', () => {
   it('yalnızca değişimde change yayar', () => {
     const w = new FocusWatcher();

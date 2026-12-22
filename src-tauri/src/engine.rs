@@ -60,8 +60,7 @@ impl RollingCounter {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
-    /// Started by a detected match (phase 4)
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Started by a detected match
     Auto,
     Manual,
 }

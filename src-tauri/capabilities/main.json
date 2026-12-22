@@ -2,6 +2,24 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "Main window: app commands plus listening to backend events",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-state-get",
+    "allow-settings-get",
+    "allow-settings-update",
+    "allow-matches-list",
+    "allow-matches-get",
+    "allow-matches-delete",
+    "allow-matches-key-totals",
+    "allow-matches-open-folder",
+    "allow-session-start-manual",
+    "allow-session-stop-manual",
+    "allow-hook-restart",
+    "allow-hook-open-permission-settings",
+    "allow-app-info",
+    "allow-app-open-log"
+  ]
 }

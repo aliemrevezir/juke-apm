@@ -9,26 +9,30 @@ use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::core::{Core, Out};
+use crate::core::{Core, Out, AUTOSAVE_MS};
 use crate::jsfmt::now_ms;
 use crate::log::log;
 use crate::store::KeyTotals;
 use crate::lcu::resolver::ResultResolver;
-use crate::{hook, window, AppPaths};
+use crate::hotkey::Hotkey;
+use crate::{hook, i18n, overlay, startup, tray, window, AppPaths};
 
 /// First look for a missing result: the client needs a moment to show the end screen
 const RESULT_DELAY_MS: f64 = 3_000.0;
 
-/// Sends core outputs to the UI, and re-applies the listen mode when a match or a session started or ended.
+/// Sends core outputs to the UI, and re-applies the listen mode and the overlay when a match, a session or the
+/// focus changed.
 pub fn emit_outs(app: &AppHandle, core: &Core, outs: Vec<Out>) {
     for out in outs {
         let _ = match out {
             Out::SessionChanged => {
                 apply_listen_mode(core);
+                overlay::nudge(app);
                 app.emit("session:changed", ())
             }
             Out::LiveClientStatus => {
                 apply_listen_mode(core);
+                overlay::nudge(app);
                 app.emit("liveclient:status", ())
             }
             Out::ResultMissing { id } => {
@@ -89,17 +93,50 @@ pub async fn matches_delete(app: AppHandle, core: State<'_, Arc<Core>>, id: Stri
     Ok(ok)
 }
 
-/// Returns the settings after the update. `overlay` and `launchAtLogin` are stored but have no effect yet
-/// (phase 5), nor does `analytics` (phase 6).
+/// Returns the settings after the update. `analytics` is stored but has no effect yet (phase 6).
 #[tauri::command]
 pub async fn settings_update(app: AppHandle, core: State<'_, Arc<Core>>, patch: Value) -> Result<Map<String, Value>, String> {
-    let settings = core.update_settings(&patch).map_err(|e| {
+    change_settings(&app, &core, &patch)
+}
+
+/// Stores the change and applies it everywhere. Writes a file: call it off the main thread.
+fn change_settings(app: &AppHandle, core: &Core, patch: &Value) -> Result<Map<String, Value>, String> {
+    let before = core.settings();
+    let settings = core.update_settings(patch).map_err(|e| {
         log(format!("settings: not written: {e}"));
         e.to_string()
     })?;
-    apply_listen_mode(&core);
+    apply_listen_mode(core);
+    overlay::nudge(app);
+    tray::refresh(app, &settings);
+    if settings["launchAtLogin"] != before["launchAtLogin"] {
+        startup::apply_login_item(settings["launchAtLogin"] == true);
+    }
     let _ = app.emit("settings:changed", &settings);
     Ok(settings)
+}
+
+/// The shortcut or the tray menu: flips the overlay setting. Returns at once, both call it on the main thread.
+pub fn toggle_overlay(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let core = app.state::<Arc<Core>>();
+        let on = core.settings()["overlay"] != true;
+        log(format!("overlay: toggled on={on}"));
+        let toast = match change_settings(&app, &core, &json!({ "overlay": on })) {
+            Ok(_) => Out::Toast {
+                kind: "info",
+                key: if on { "toast.overlayOn" } else { "toast.overlayOff" },
+                params: json!({ "key": i18n::hotkey_label() }),
+            },
+            Err(error) => {
+                // The menu item has flipped its own check mark already
+                tray::refresh(&app, &core.settings());
+                Out::Toast { kind: "warn", key: "toast.unexpected", params: json!({ "error": error }) }
+            }
+        };
+        emit_outs(&app, &core, vec![toast]);
+    });
 }
 
 /// Like Electron's `shell.openPath`: resolves to an error message, or "" on success.
@@ -171,6 +208,14 @@ pub struct AppInfo {
     electron: String,
     /// Node's `process.platform` names, which the UI already knows.
     platform: &'static str,
+    overlay_hotkey: HotkeyInfo,
+}
+
+#[derive(Serialize)]
+pub struct HotkeyInfo {
+    label: &'static str,
+    /// False: another application holds the shortcut
+    registered: bool,
 }
 
 #[tauri::command]
@@ -181,6 +226,10 @@ pub async fn app_info(app: AppHandle, paths: State<'_, AppPaths>) -> Result<AppI
         user_data: paths.data.display().to_string(),
         electron: format!("Tauri {}", tauri::VERSION),
         platform: node_platform(),
+        overlay_hotkey: HotkeyInfo {
+            label: i18n::hotkey_label(),
+            registered: app.try_state::<Hotkey>().is_some_and(|h| h.registered),
+        },
     })
 }
 
@@ -192,9 +241,9 @@ fn node_platform() -> &'static str {
     }
 }
 
-/// Pushes `state:update` four times a second while the main window is visible. The engine ticks every
-/// time even when nothing is shown, because ticks update the session peaks. Also ends recordings whose match
-/// did not come back.
+/// Four times a second: pushes `state:update` to the windows that are visible and keeps the tray tooltip live.
+/// The engine ticks every time even when nothing is shown, because ticks update the session peaks. Also ends
+/// recordings whose match did not come back, and autosaves the open session.
 pub fn spawn_state_loop(app: AppHandle) {
     std::thread::Builder::new()
         .name("state-tick".into())
@@ -209,7 +258,14 @@ pub fn spawn_state_loop(app: AppHandle) {
                 if visible {
                     let _ = app.emit_to(window::MAIN, "state:update", &state);
                 }
+                if overlay::is_visible() {
+                    let _ = app.emit_to(overlay::LABEL, "state:update", &state);
+                }
+                tray::update_tooltip(&app, &state);
                 n += 1;
+                if n.is_multiple_of(AUTOSAVE_MS / 250) {
+                    core.autosave(now_ms());
+                }
                 // Diagnostic line every 5 minutes, without any key content
                 if n.is_multiple_of(1200) {
                     log(format!(

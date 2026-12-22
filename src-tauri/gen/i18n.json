@@ -1,0 +1,19 @@
+{
+  "hotkey": {
+    "accelerator": "Control+Shift+O",
+    "mac": "⌃⇧O",
+    "other": "Ctrl+Shift+O"
+  },
+  "en": {
+    "tray.open": "Open Juke APM",
+    "tray.overlay": "In-game overlay",
+    "tray.quit": "Quit",
+    "tray.recording": " · recording {n} min"
+  },
+  "tr": {
+    "tray.open": "Juke APM penceresini aç",
+    "tray.overlay": "Oyun içi overlay",
+    "tray.quit": "Çıkış",
+    "tray.recording": " · kayıt {n} dk"
+  }
+}

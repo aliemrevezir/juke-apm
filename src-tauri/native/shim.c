@@ -70,3 +70,34 @@ int32_t juke_ax_trusted(void) {
     return 1;
 }
 #endif
+
+#ifdef _WIN32
+#include <wchar.h>
+#include <windows.h>
+
+// The process that owns the foreground window, for the focus filter (src/focus.rs): its file name without
+// the extension, as both id and name. Returns 1 when found, 0 when no window is in front (while switching
+// windows), -1 when the process cannot be read.
+int32_t juke_front_app(char *id, size_t id_len, char *name, size_t name_len) {
+    HWND window = GetForegroundWindow();
+    if (window == NULL) return 0;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (pid == 0) return 0;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (process == NULL) return -1;
+    WCHAR path[1024];
+    DWORD len = sizeof(path) / sizeof(path[0]);
+    BOOL ok = QueryFullProcessImageNameW(process, 0, path, &len);
+    CloseHandle(process);
+    if (!ok) return -1;
+
+    WCHAR *file = wcsrchr(path, L'\\');
+    file = file ? file + 1 : path;
+    WCHAR *dot = wcsrchr(file, L'.');
+    if (dot) *dot = L'\0';
+    if (!WideCharToMultiByte(CP_UTF8, 0, file, -1, id, (int) id_len, NULL, NULL)) return -1;
+    if (!WideCharToMultiByte(CP_UTF8, 0, file, -1, name, (int) name_len, NULL, NULL)) return -1;
+    return 1;
+}
+#endif

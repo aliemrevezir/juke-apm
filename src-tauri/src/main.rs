@@ -1,13 +1,19 @@
 //! Juke APM, Tauri shell. Built next to the Electron app, which stays the shipping build until the cut-over
-//! (docs/tauri-migration-plan.md). Phase 3: input capture, the Rust metrics engine and manual sessions.
+//! (docs/tauri-migration-plan.md). Phase 4: input capture, the Rust metrics engine, automatic
+//! recording of matches with their results, and manual sessions.
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 mod commands;
 mod core;
 mod engine;
+mod focus;
+mod game;
 mod hook;
+mod http;
 mod jsfmt;
 mod keymap;
+mod lcu;
+mod liveclient;
 mod log;
 mod paths;
 mod store;
@@ -70,8 +76,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::state_get,
             commands::settings_get,
+            commands::settings_update,
             commands::matches_list,
             commands::matches_get,
+            commands::matches_delete,
             commands::matches_key_totals,
             commands::matches_open_folder,
             commands::session_start_manual,
@@ -85,9 +93,11 @@ fn main() {
             let version = app.package_info().version.to_string();
             let core = Arc::new(Core::open(&data, &version));
             app.manage(core.clone());
+            app.manage(lcu::resolver::ResultResolver::default());
             hook::init(Box::new(HookSink { core: core.clone(), app: app.handle().clone() }));
             commands::apply_listen_mode(&core);
             commands::spawn_state_loop(app.handle().clone());
+            game::spawn(app.handle());
             window::show_main(app.handle());
             Ok(())
         })
@@ -101,9 +111,9 @@ fn main() {
         RunEvent::Exit => {
             if let Some(core) = handle.try_state::<Arc<Core>>() {
                 // Save an open session before quitting (the full quit flow comes in phase 5)
-                let _ = core.finish_active("quit");
+                let _ = core.finish_active("quit", jsfmt::now_ms());
             }
-            hook::stop();
+            hook::shutdown();
             log::log("app exit");
         }
         _ => {}

@@ -5,6 +5,9 @@
 //! Threads: `hook_run()` runs its own CFRunLoop (macOS) / GetMessage loop (Windows) on a thread of its own;
 //! the main thread stays in Tauri's event loop. On macOS libuiohook waits on the main thread for key
 //! translation, so nothing slow may ever run there.
+//!
+//! The native hook is started once and stays up until the app quits; `start` and `stop` only decide whether
+//! its events are passed on. Cycling it between matches froze the Electron app on macOS (juke-apm PR 9).
 
 use std::ffi::{c_char, CStr};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -43,9 +46,17 @@ pub trait Sink: Send + Sync {
 }
 
 static SINK: OnceLock<Box<dyn Sink>> = OnceLock::new();
+/// Serializes start / stop / restart / shutdown, which come from several threads.
+static CONTROL: Mutex<()> = Mutex::new(());
+/// The native hook thread is up
 static THREAD_ALIVE: AtomicBool = AtomicBool::new(false);
+/// Events are passed on
+static LISTENING: AtomicBool = AtomicBool::new(false);
+/// Any event arrived since the native hook came up, passed on or not: proves that the permission works
+static NATIVE_SEEN: AtomicBool = AtomicBool::new(false);
 static EVENT_COUNT: AtomicU64 = AtomicU64::new(0);
 /// The system dialog is opened at most once per run, as in the Electron build.
+#[cfg(target_os = "macos")]
 static PROMPTED: AtomicBool = AtomicBool::new(false);
 static STATUS: Mutex<Status> = Mutex::new(Status::Stopped);
 /// True while the status is "running, events seen": lets the event path skip the status lock.
@@ -105,14 +116,22 @@ pub fn trusted() -> bool {
     unsafe { juke_ax_trusted() != 0 }
 }
 
-/// Starts listening. Idempotent. Never calls `hook_run()` without permission, because libuiohook would open
-/// the system dialog by itself every time.
+/// Passes events on, starting the native hook the first time. Idempotent. Never calls `hook_run()` without
+/// permission, because libuiohook would open the system dialog by itself every time.
 pub fn start() -> Value {
-    if THREAD_ALIVE.swap(true, Ordering::SeqCst) {
+    let _control = CONTROL.lock().unwrap();
+    start_locked()
+}
+
+fn start_locked() -> Value {
+    if THREAD_ALIVE.load(Ordering::SeqCst) {
+        if !LISTENING.swap(true, Ordering::SeqCst) {
+            log("hook: listening");
+            set_status(if trusted() { Status::Running { events_seen: NATIVE_SEEN.load(Ordering::SeqCst) } } else { Status::NoPermission });
+        }
         return status();
     }
     if !trusted() {
-        THREAD_ALIVE.store(false, Ordering::SeqCst);
         // Open the system dialog once: macOS adds the app to the Accessibility list, the user only flips
         // the switch (same as isTrustedAccessibilityClient(true) in the Electron build).
         #[cfg(target_os = "macos")]
@@ -123,32 +142,46 @@ pub fn start() -> Value {
         set_status(Status::NoPermission);
         return status();
     }
+    // Everything is set before the thread starts, so a hook that fails at once has the last word
+    NATIVE_SEEN.store(false, Ordering::SeqCst);
+    THREAD_ALIVE.store(true, Ordering::SeqCst);
+    LISTENING.store(true, Ordering::SeqCst);
+    log("hook: starting (accessibility trusted)");
+    set_status(Status::Running { events_seen: false });
     let spawned = std::thread::Builder::new().name("uiohook".into()).spawn(|| {
         let rc = unsafe { hook_run() };
+        LISTENING.store(false, Ordering::SeqCst);
         THREAD_ALIVE.store(false, Ordering::SeqCst);
         if rc == 0 {
-            log("hook: stopped");
+            log("hook: native hook ended");
             set_status(Status::Stopped);
         } else {
             log(format!("hook: hook_run failed rc={rc:#x}"));
             set_status(Status::Error(format!("libuiohook error {rc:#x}")));
         }
     });
-    match spawned {
-        Ok(_) => {
-            let seen = EVENT_COUNT.load(Ordering::Relaxed) > 0;
-            log(format!("hook: started (accessibility trusted, events seen before: {seen})"));
-            set_status(Status::Running { events_seen: seen });
-        }
-        Err(e) => {
-            THREAD_ALIVE.store(false, Ordering::SeqCst);
-            set_status(Status::Error(format!("could not start the hook thread: {e}")));
-        }
+    if let Err(e) = spawned {
+        LISTENING.store(false, Ordering::SeqCst);
+        THREAD_ALIVE.store(false, Ordering::SeqCst);
+        set_status(Status::Error(format!("could not start the hook thread: {e}")));
     }
     status()
 }
 
+/// Stops passing events on. The native hook stays up, see the module comment.
 pub fn stop() {
+    let _control = CONTROL.lock().unwrap();
+    pause_locked();
+}
+
+fn pause_locked() {
+    if LISTENING.swap(false, Ordering::SeqCst) {
+        log("hook: not listening");
+        set_status(Status::Stopped);
+    }
+}
+
+fn stop_native() {
     if THREAD_ALIVE.load(Ordering::SeqCst) {
         let rc = unsafe { hook_stop() };
         if rc != 0 {
@@ -157,16 +190,27 @@ pub fn stop() {
     }
 }
 
-/// Stop, wait for the hook thread to end (at most 2 s), start again. Blocking: call off the main thread.
+/// "Restart listener" button, used after granting a permission. The native hook is cycled only when it has
+/// delivered nothing so far; a hook that works is left alone. Blocking (at most 2 s): call off the main thread.
 pub fn restart() -> Value {
-    stop();
-    for _ in 0..40 {
-        if !THREAD_ALIVE.load(Ordering::SeqCst) {
-            break;
+    let _control = CONTROL.lock().unwrap();
+    pause_locked();
+    if THREAD_ALIVE.load(Ordering::SeqCst) && !NATIVE_SEEN.load(Ordering::SeqCst) {
+        stop_native();
+        for _ in 0..40 {
+            if !THREAD_ALIVE.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
         }
-        std::thread::sleep(Duration::from_millis(50));
     }
-    start()
+    start_locked()
+}
+
+/// The app is quitting: take the native hook down.
+pub fn shutdown() {
+    LISTENING.store(false, Ordering::SeqCst);
+    stop_native();
 }
 
 /// An event arrived, so permission certainly works: correct the status (`noteEventSeen`).
@@ -178,27 +222,28 @@ fn note_event_seen() {
     }
 }
 
+/// A key press or click arrived. False when it must be ignored because nothing is listening.
+fn accept() -> bool {
+    NATIVE_SEEN.store(true, Ordering::Relaxed);
+    if !LISTENING.load(Ordering::Relaxed) {
+        return false;
+    }
+    EVENT_COUNT.fetch_add(1, Ordering::Relaxed);
+    if !CONFIRMED.load(Ordering::Relaxed) {
+        note_event_seen();
+    }
+    true
+}
+
 #[no_mangle]
 pub extern "C" fn juke_on_event(kind: i32, code: u16) {
     let Some(sink) = SINK.get() else { return };
     match kind {
         KIND_ENABLED => log("hook: event tap enabled"),
         KIND_DISABLED => log("hook: event tap disabled"),
-        KIND_KEYDOWN => {
-            EVENT_COUNT.fetch_add(1, Ordering::Relaxed);
-            if !CONFIRMED.load(Ordering::Relaxed) {
-                note_event_seen();
-            }
-            sink.key_down(u32::from(code), now_ms());
-        }
-        KIND_KEYUP => sink.key_up(u32::from(code)),
-        KIND_MOUSEDOWN => {
-            EVENT_COUNT.fetch_add(1, Ordering::Relaxed);
-            if !CONFIRMED.load(Ordering::Relaxed) {
-                note_event_seen();
-            }
-            sink.mouse_down(u32::from(code), now_ms());
-        }
+        KIND_KEYDOWN if accept() => sink.key_down(u32::from(code), now_ms()),
+        KIND_KEYUP if LISTENING.load(Ordering::Relaxed) => sink.key_up(u32::from(code)),
+        KIND_MOUSEDOWN if accept() => sink.mouse_down(u32::from(code), now_ms()),
         _ => {}
     }
 }

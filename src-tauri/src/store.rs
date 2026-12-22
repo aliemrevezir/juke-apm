@@ -3,7 +3,6 @@
 //!
 //! Records and summaries are kept as JSON values, so every field the Electron build writes survives a round
 //! trip, and new files are written in the same compact `JSON.stringify` form with an atomic tmp + rename.
-//! Settings are still read-only here (phase 4).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -12,6 +11,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::engine::to_summary;
+use crate::jsfmt::{js_round, num};
 use crate::log::log;
 
 pub struct MatchStore {
@@ -89,6 +89,31 @@ impl MatchStore {
         self.write_index()?;
         log(format!("store: saved {id}"));
         Ok(summary)
+    }
+
+    /// Deletes the record and its index entry. False when the id is not valid or the file cannot be deleted.
+    pub fn remove(&mut self, id: &str) -> bool {
+        if !is_valid_id(id) {
+            return false;
+        }
+        match std::fs::remove_file(self.dir.join(format!("{id}.json"))) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                log(format!("store: could not delete {id}: {e}"));
+                return false;
+            }
+        }
+        let before = self.index.len();
+        self.index.retain(|s| s.get("id").and_then(Value::as_str) != Some(id));
+        if self.index.len() != before {
+            // The record is gone either way; a stale index is rebuilt at the next start
+            if let Err(e) = self.write_index() {
+                log(format!("store: could not write the index after deleting {id}: {e}"));
+            }
+            log(format!("store: deleted {id}"));
+        }
+        true
     }
 
     pub fn key_totals(&self) -> KeyTotals {
@@ -202,19 +227,52 @@ pub fn default_settings() -> Map<String, Value> {
     map
 }
 
-/// `{ ...DEFAULT_SETTINGS, ...settings.json }`, as the Electron `SettingsStore` loads it.
+const BOOL_SETTINGS: [&str; 8] =
+    ["autoRecord", "listenAlways", "countModifiers", "keepRunningInTray", "launchAtLogin", "focusFilter", "overlay", "analytics"];
+
+/// Reduces a patch to the known keys with the right types (`sanitizeSettingsPatch` in `src/main/index.ts`).
+pub fn sanitize_settings_patch(patch: &Value) -> Map<String, Value> {
+    let mut out = Map::new();
+    let Some(patch) = patch.as_object() else { return out };
+    for (key, v) in patch {
+        let clean = match key.as_str() {
+            k if BOOL_SETTINGS.contains(&k) => v.is_boolean().then(|| v.clone()),
+            // `isLang` in src/shared/i18n
+            "language" => matches!(v.as_str(), Some("en" | "tr")).then(|| v.clone()),
+            "minSessionSec" => v.as_f64().map(|n| num(js_round(n).clamp(0.0, 3600.0))),
+            _ => None,
+        };
+        if let Some(clean) = clean {
+            out.insert(key.clone(), clean);
+        }
+    }
+    out
+}
+
+/// `{ ...DEFAULT_SETTINGS, ...settings.json }`, as the Electron `SettingsStore` loads it, except that a known
+/// key with an unusable value falls back to its default. Unknown keys are kept for newer versions.
 pub fn load_settings(data: &Path) -> Map<String, Value> {
     let mut settings = default_settings();
     let path = data.join("settings.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => match serde_json::from_str::<Map<String, Value>>(&text) {
-            Ok(saved) => settings.extend(saved),
+            Ok(saved) => {
+                let unknown: Vec<_> = saved.iter().filter(|(k, _)| !settings.contains_key(*k)).map(|(k, v)| (k.clone(), v.clone())).collect();
+                settings.extend(sanitize_settings_patch(&Value::Object(saved)));
+                settings.extend(unknown);
+            }
             Err(e) => log(format!("settings unreadable, using defaults: {e}")),
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => log(format!("settings unreadable, using defaults: {e}")),
     }
     settings
+}
+
+/// Same form as the Electron build: `JSON.stringify(settings, null, 2)`, written atomically.
+pub fn save_settings(data: &Path, settings: &Map<String, Value>) -> std::io::Result<()> {
+    std::fs::create_dir_all(data)?;
+    write_atomic(&data.join("settings.json"), &serde_json::to_string_pretty(settings)?)
 }
 
 #[cfg(test)]
@@ -339,5 +397,51 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         std::fs::write(tmp.path().join("settings.json"), "nope").unwrap();
         assert_eq!(load_settings(tmp.path()), default_settings());
+    }
+
+    #[test]
+    fn save_list_read_delete() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut store = MatchStore::open(tmp.path());
+        store.save(&record("a", "2026-12-01T10:00:00.000Z", json!({ "Q": 1 }), 1)).unwrap();
+        store.save(&record("b", "2026-12-02T10:00:00.000Z", json!({ "Q": 1 }), 1)).unwrap();
+        assert!(store.remove("a"));
+        assert_eq!(store.get("a"), None);
+        assert_eq!(store.list().len(), 1);
+        let reopened = MatchStore::open(tmp.path());
+        assert_eq!(reopened.list()[0]["id"], "b");
+        assert!(!store.remove("../settings"), "ids cannot leave the folder");
+        assert!(store.remove("never-existed"), "nothing to delete is not an error, as in Electron");
+    }
+
+    #[test]
+    fn defaults_update_and_persistence() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("new-folder");
+        let mut s = load_settings(&data);
+        s.extend(sanitize_settings_patch(&json!({ "focusFilter": false, "minSessionSec": 30 })));
+        save_settings(&data, &s).unwrap();
+        assert_eq!(load_settings(&data), s);
+        let text = std::fs::read_to_string(data.join("settings.json")).unwrap();
+        assert!(text.starts_with("{\n  \"language\": \"en\",\n  \"autoRecord\": true,"), "same form as the Electron build: {text}");
+    }
+
+    #[test]
+    fn the_sanitizer_keeps_known_keys_with_the_right_types_only() {
+        let patch = json!({ "overlay": false, "listenAlways": "yes", "language": "de", "minSessionSec": 99_999, "evil": 1 });
+        assert_eq!(Value::Object(sanitize_settings_patch(&patch)), json!({ "overlay": false, "minSessionSec": 3600 }));
+        assert_eq!(Value::Object(sanitize_settings_patch(&json!({ "language": "tr", "minSessionSec": 12.5 }))), json!({ "language": "tr", "minSessionSec": 13 }));
+        assert_eq!(Value::Object(sanitize_settings_patch(&json!({ "minSessionSec": -4 }))), json!({ "minSessionSec": 0 }));
+        assert!(sanitize_settings_patch(&json!("nope")).is_empty());
+    }
+
+    #[test]
+    fn unusable_saved_values_fall_back_to_the_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        write(tmp.path(), "settings.json", &json!({ "listenAlways": null, "minSessionSec": "x", "focusFilter": false }));
+        let s = load_settings(tmp.path());
+        assert_eq!(s["listenAlways"], true);
+        assert_eq!(s["minSessionSec"], 60);
+        assert_eq!(s["focusFilter"], false);
     }
 }

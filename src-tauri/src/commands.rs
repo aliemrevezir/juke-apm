@@ -13,9 +13,13 @@ use crate::core::{Core, Out};
 use crate::jsfmt::now_ms;
 use crate::log::log;
 use crate::store::KeyTotals;
+use crate::lcu::resolver::ResultResolver;
 use crate::{hook, window, AppPaths};
 
-/// Sends core outputs to the UI, and re-applies the listen mode when a session started or ended.
+/// First look for a missing result: the client needs a moment to show the end screen
+const RESULT_DELAY_MS: f64 = 3_000.0;
+
+/// Sends core outputs to the UI, and re-applies the listen mode when a match or a session started or ended.
 pub fn emit_outs(app: &AppHandle, core: &Core, outs: Vec<Out>) {
     for out in outs {
         let _ = match out {
@@ -23,15 +27,23 @@ pub fn emit_outs(app: &AppHandle, core: &Core, outs: Vec<Out>) {
                 apply_listen_mode(core);
                 app.emit("session:changed", ())
             }
+            Out::LiveClientStatus => {
+                apply_listen_mode(core);
+                app.emit("liveclient:status", ())
+            }
+            Out::ResultMissing { id } => {
+                app.state::<ResultResolver>().schedule(&id, now_ms() + RESULT_DELAY_MS);
+                Ok(())
+            }
             Out::MatchesChanged => app.emit("matches:changed", ()),
             Out::Toast { kind, key, params } => app.emit("toast", json!({ "kind": kind, "key": key, "params": params })),
         };
     }
 }
 
-/// Listen always, or only while a session runs (`applyListenMode`). Matches start sessions in phase 4.
+/// Listen always, or only during a match or a session (`applyListenMode`).
 pub fn apply_listen_mode(core: &Core) {
-    if core.listen_always() || core.has_active() {
+    if core.wants_input() {
         hook::start();
     } else {
         hook::stop();
@@ -66,6 +78,28 @@ pub async fn matches_get(core: State<'_, Arc<Core>>, id: String) -> Result<Optio
 #[tauri::command]
 pub async fn matches_key_totals(core: State<'_, Arc<Core>>) -> Result<KeyTotals, String> {
     Ok(core.store.lock().unwrap().key_totals())
+}
+
+#[tauri::command]
+pub async fn matches_delete(app: AppHandle, core: State<'_, Arc<Core>>, id: String) -> Result<bool, String> {
+    let ok = core.store.lock().unwrap().remove(&id);
+    if ok {
+        emit_outs(&app, &core, vec![Out::MatchesChanged]);
+    }
+    Ok(ok)
+}
+
+/// Returns the settings after the update. `overlay` and `launchAtLogin` are stored but have no effect yet
+/// (phase 5), nor does `analytics` (phase 6).
+#[tauri::command]
+pub async fn settings_update(app: AppHandle, core: State<'_, Arc<Core>>, patch: Value) -> Result<Map<String, Value>, String> {
+    let settings = core.update_settings(&patch).map_err(|e| {
+        log(format!("settings: not written: {e}"));
+        e.to_string()
+    })?;
+    apply_listen_mode(&core);
+    let _ = app.emit("settings:changed", &settings);
+    Ok(settings)
 }
 
 /// Like Electron's `shell.openPath`: resolves to an error message, or "" on success.
@@ -159,7 +193,8 @@ fn node_platform() -> &'static str {
 }
 
 /// Pushes `state:update` four times a second while the main window is visible. The engine ticks every
-/// time even when nothing is shown, because ticks update the session peaks.
+/// time even when nothing is shown, because ticks update the session peaks. Also ends recordings whose match
+/// did not come back.
 pub fn spawn_state_loop(app: AppHandle) {
     std::thread::Builder::new()
         .name("state-tick".into())
@@ -168,6 +203,7 @@ pub fn spawn_state_loop(app: AppHandle) {
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 let core = app.state::<Arc<Core>>();
+                emit_outs(&app, &core, core.end_overdue(now_ms()));
                 let state = app_state(&core);
                 let visible = app.get_webview_window(window::MAIN).is_some_and(|w| w.is_visible().unwrap_or(false));
                 if visible {
@@ -177,12 +213,14 @@ pub fn spawn_state_loop(app: AppHandle) {
                 // Diagnostic line every 5 minutes, without any key content
                 if n.is_multiple_of(1200) {
                     log(format!(
-                        "status hookEvents={} hook={} recording={} apm60={} totalActions={}",
+                        "status hookEvents={} hook={} inGame={} recording={} apm60={} totalActions={} focusPaused={}",
                         hook::event_count(),
                         state["hook"]["state"],
+                        state["liveClient"]["inGame"],
                         state["live"]["recording"],
                         state["live"]["apm60"],
-                        state["live"]["totalActions"]
+                        state["live"]["totalActions"],
+                        state["focusPaused"]
                     ));
                 }
             }

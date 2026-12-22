@@ -2,8 +2,8 @@
  * `window.lolapm` on top of Tauri invoke/listen (docs/tauri-migration-plan.md, section 4.4).
  *
  * Covered so far: the read path (phase 2), live counting from the Rust core, manual sessions and the
- * input permission flow (phase 3). Everything else answers like an idle app until the phase that ports
- * it; those methods are marked "phase N".
+ * input permission flow (phase 3), automatic recording, deleting matches and changing settings (phase 4).
+ * Everything else answers like an idle app until the phase that ports it; those methods are marked "phase N".
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -44,7 +44,7 @@ const api: LolApmApi = {
 
   listMatches: () => invoke<MatchSummary[]>('matches_list'),
   getMatch: (id) => invoke<MatchRecord | null>('matches_get', { id }),
-  deleteMatch: async () => false, // phase 4
+  deleteMatch: (id) => invoke<boolean>('matches_delete', { id }),
   openMatchesFolder: () => invoke<string>('matches_open_folder'),
   keyTotals: () => invoke<KeyTotals>('matches_key_totals'),
   exportMatchCsv: async () => false, // phase 6
@@ -55,8 +55,7 @@ const api: LolApmApi = {
   stopManual: () => invoke<boolean>('session_stop_manual'),
 
   getSettings: () => invoke<Settings>('settings_get'),
-  // phase 4: read-only until then, so the stored settings are returned unchanged
-  updateSettings: () => invoke<Settings>('settings_get'),
+  updateSettings: (patch) => invoke<Settings>('settings_update', { patch }),
 
   restartHook: () => invoke<HookStatus>('hook_restart'),
   openPermissionSettings: (pane) => invoke<void>('hook_open_permission_settings', { pane }),

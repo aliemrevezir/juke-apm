@@ -216,7 +216,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.macPerms': 'macOS izinleri',
   'settings.macPermsDesc': "Sistem Ayarları › Gizlilik ve Güvenlik › Giriş İzleme (ve gerekirse Erişilebilirlik) listesinde Juke APM açık olmalı. Geliştirme modunda uygulama 'Electron' adıyla görünür.",
   'settings.about': 'Hakkında',
-  'settings.aboutDesc': 'League of Legends ile çalışır. Riot Games ile bağlantılı değildir, onaylanmamıştır. · Electron {electron} · {platform}',
+  'settings.aboutDesc': 'League of Legends ile çalışır. Riot Games ile bağlantılı değildir, onaylanmamıştır. · {runtime} · {platform}',
   'settings.updates': 'Güncellemeler',
   'settings.checkUpdates': 'Şimdi denetle',
   'update.idle': 'Juke APM günde birkaç kez yeni sürüm olup olmadığına kendisi bakar.',

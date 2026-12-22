@@ -217,7 +217,7 @@ export const en = {
   'settings.macPerms': 'macOS permissions',
   'settings.macPermsDesc': "Juke APM must be turned on under System Settings › Privacy & Security › Input Monitoring (and Accessibility if needed). In development mode the app shows up as 'Electron'.",
   'settings.about': 'About',
-  'settings.aboutDesc': 'Works with League of Legends. Not affiliated with or endorsed by Riot Games. · Electron {electron} · {platform}',
+  'settings.aboutDesc': 'Works with League of Legends. Not affiliated with or endorsed by Riot Games. · {runtime} · {platform}',
   'settings.updates': 'Updates',
   'settings.checkUpdates': 'Check now',
   'update.idle': 'Juke APM checks for new versions on its own a few times a day.',

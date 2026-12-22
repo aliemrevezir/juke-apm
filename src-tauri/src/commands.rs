@@ -2,20 +2,24 @@
 //! (`matches:list` → `matches_list`), and payloads keep the shapes of `src/shared/bridge.ts`.
 //! Commands that touch files or wait are async, so they never block the main thread.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::analytics::Analytics;
 use crate::core::{Core, Out, AUTOSAVE_MS};
 use crate::jsfmt::now_ms;
 use crate::log::log;
 use crate::store::KeyTotals;
 use crate::lcu::resolver::ResultResolver;
 use crate::hotkey::Hotkey;
-use crate::{hook, i18n, overlay, startup, tray, window, AppPaths};
+use crate::update::{is_trusted_release_url, UpdateChecker, UpdateStatus};
+use crate::{export, hook, i18n, overlay, startup, tray, window, AppPaths};
 
 /// First look for a missing result: the client needs a moment to show the end screen
 const RESULT_DELAY_MS: f64 = 3_000.0;
@@ -41,8 +45,45 @@ pub fn emit_outs(app: &AppHandle, core: &Core, outs: Vec<Out>) {
             }
             Out::MatchesChanged => app.emit("matches:changed", ()),
             Out::Toast { kind, key, params } => app.emit("toast", json!({ "kind": kind, "key": key, "params": params })),
+            Out::Track { event, props } => {
+                app.state::<Analytics>().capture(event, props);
+                Ok(())
+            }
         };
     }
+}
+
+/// Only the usage statistics of `outs`: while quitting there is no UI left to tell.
+pub fn capture_events(app: &AppHandle, outs: &[Out]) {
+    let Some(analytics) = app.try_state::<Analytics>() else { return };
+    for out in outs {
+        if let Out::Track { event, props } = out {
+            analytics.capture(event, props.clone());
+        }
+    }
+}
+
+/// Usage statistics: only from the released app, and only while the setting is on.
+pub fn start_analytics(core: &Arc<Core>, data: &Path, version: &str, release: bool) -> Analytics {
+    if !release {
+        return Analytics::off();
+    }
+    let core = core.clone();
+    Analytics::start(data, version, node_platform(), node_arch(), Box::new(move || core.settings()["analytics"] == true))
+}
+
+/// Tells the UI about every status, and the statistics once about each new version.
+pub fn update_checker(app: &AppHandle, version: &str) -> Arc<UpdateChecker> {
+    let (app, announced) = (app.clone(), Mutex::new(HashSet::new()));
+    let on_status = move |status: &UpdateStatus| {
+        let _ = app.emit("update:status", status);
+        if let UpdateStatus::Available { latest, .. } = status {
+            if announced.lock().unwrap().insert(latest.version.clone()) {
+                app.state::<Analytics>().capture("update_available", json!({ "latest_version": latest.version }));
+            }
+        }
+    };
+    Arc::new(UpdateChecker::new(version, node_platform(), node_arch(), Box::new(on_status)))
 }
 
 /// Listen always, or only during a match or a session (`applyListenMode`).
@@ -93,7 +134,7 @@ pub async fn matches_delete(app: AppHandle, core: State<'_, Arc<Core>>, id: Stri
     Ok(ok)
 }
 
-/// Returns the settings after the update. `analytics` is stored but has no effect yet (phase 6).
+/// Returns the settings after the update.
 #[tauri::command]
 pub async fn settings_update(app: AppHandle, core: State<'_, Arc<Core>>, patch: Value) -> Result<Map<String, Value>, String> {
     change_settings(&app, &core, &patch)
@@ -204,8 +245,8 @@ pub struct AppInfo {
     version: String,
     log_path: String,
     user_data: String,
-    /// Runtime version line. Still named `electron` until phase 6 renames it to `runtime` in the UI type.
-    electron: String,
+    /// "Tauri 2.x · WebView 6xx"
+    runtime: String,
     /// Node's `process.platform` names, which the UI already knows.
     platform: &'static str,
     overlay_hotkey: HotkeyInfo,
@@ -224,7 +265,10 @@ pub async fn app_info(app: AppHandle, paths: State<'_, AppPaths>) -> Result<AppI
         version: app.package_info().version.to_string(),
         log_path: paths.log.display().to_string(),
         user_data: paths.data.display().to_string(),
-        electron: format!("Tauri {}", tauri::VERSION),
+        runtime: match tauri::webview_version() {
+            Ok(webview) => format!("Tauri {} · WebView {webview}", tauri::VERSION),
+            Err(_) => format!("Tauri {}", tauri::VERSION),
+        },
         platform: node_platform(),
         overlay_hotkey: HotkeyInfo {
             label: i18n::hotkey_label(),
@@ -239,6 +283,108 @@ fn node_platform() -> &'static str {
         "windows" => "win32",
         other => other,
     }
+}
+
+/// `process.arch` in Node, as the names of the release files have it.
+fn node_arch() -> &'static str {
+    match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        "x86_64" => "x64",
+        other => other,
+    }
+}
+
+// ── exports ──
+
+/// Saves a CSV that the UI built, where the user says in the save dialog. False: cancelled or failed.
+#[tauri::command]
+pub async fn save_csv(app: AppHandle, core: State<'_, Arc<Core>>, file_name: String, content: String) -> Result<bool, String> {
+    let handle = app.clone();
+    let saved = spawn_blocking(move || export::save_as(&handle, &file_name, ("CSV", "csv"), None, content.as_bytes())).await?;
+    Ok(saved.unwrap_or_else(|error| {
+        log(format!("csv export failed: {error}"));
+        emit_outs(&app, &core, vec![Out::Toast { kind: "warn", key: "toast.csvFailed", params: json!({ "error": error }) }]);
+        false
+    }))
+}
+
+/// Saves the share card of a stored match, a PNG data URL drawn by the UI. False: cancelled, refused or failed.
+#[tauri::command]
+pub async fn matches_save_share_card(
+    app: AppHandle,
+    core: State<'_, Arc<Core>>,
+    id: String,
+    file_name: String,
+    png_data_url: String,
+) -> Result<bool, String> {
+    let Some(rec) = core.store.lock().unwrap().get(&id) else { return Ok(false) };
+    let Some(png) = export::decode_png(&png_data_url) else { return Ok(false) };
+    let handle = app.clone();
+    let saved = spawn_blocking(move || export::save_as(&handle, &file_name, ("PNG", "png"), dirs::picture_dir(), &png)).await?;
+    let (ok, outs) = match saved {
+        Ok(false) => (false, vec![]),
+        Ok(true) => (
+            true,
+            vec![
+                Out::Track { event: "share_card_saved", props: export::share_card_event_props(&rec) },
+                Out::Toast { kind: "ok", key: "toast.cardSaved", params: json!({}) },
+            ],
+        ),
+        Err(error) => {
+            log(format!("share card not saved: {error}"));
+            (false, vec![Out::Toast { kind: "warn", key: "toast.cardFailed", params: json!({ "error": error }) }])
+        }
+    };
+    emit_outs(&app, &core, outs);
+    Ok(ok)
+}
+
+async fn spawn_blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
+}
+
+// ── updates ──
+
+#[tauri::command]
+pub async fn update_get(updates: State<'_, Arc<UpdateChecker>>) -> Result<UpdateStatus, String> {
+    Ok(updates.status())
+}
+
+#[tauri::command]
+pub async fn update_check(updates: State<'_, Arc<UpdateChecker>>) -> Result<UpdateStatus, String> {
+    let updates = updates.inner().clone();
+    spawn_blocking(move || updates.check()).await
+}
+
+/// Opens the download of the new version in the browser. False: there is none.
+#[tauri::command]
+pub async fn update_download(app: AppHandle, updates: State<'_, Arc<UpdateChecker>>) -> Result<bool, String> {
+    let Some(latest) = updates.available() else { return Ok(false) };
+    if !open_release_url(&app, &latest.download_url)? {
+        return Ok(false);
+    }
+    app.state::<Analytics>().capture("update_download_clicked", json!({ "latest_version": latest.version }));
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn update_open_notes(app: AppHandle, updates: State<'_, Arc<UpdateChecker>>) -> Result<(), String> {
+    if let Some(latest) = updates.available() {
+        open_release_url(&app, &latest.page_url)?;
+    }
+    Ok(())
+}
+
+/// Checked again right before opening, whatever the parser let through.
+fn open_release_url(app: &AppHandle, url: &str) -> Result<bool, String> {
+    if !is_trusted_release_url(url) {
+        return Ok(false);
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| {
+        log(format!("release page not opened: {e}"));
+        e.to_string()
+    })?;
+    Ok(true)
 }
 
 /// Four times a second: pushes `state:update` to the windows that are visible and keeps the tray tooltip live.

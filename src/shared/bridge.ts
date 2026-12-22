@@ -23,7 +23,8 @@ export interface AppInfo {
   version: string;
   logPath: string;
   userData: string;
-  electron: string;
+  /** What the app runs on: "Electron 45.2.2", or "Tauri 2.13.1 · WebView 620.1" */
+  runtime: string;
   platform: string;
   /** Overlay toggle shortcut; registered=false means another app already holds it */
   overlayHotkey?: { label: string; registered: boolean };

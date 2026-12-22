@@ -1,11 +1,13 @@
 //! Juke APM, Tauri shell. Built next to the Electron app, which stays the shipping build until the cut-over
-//! (docs/tauri-migration-plan.md). Phase 5: automatic recording of matches, the in-game overlay,
-//! tray, shortcut and the whole life cycle of the app.
+//! (docs/tauri-migration-plan.md). Has every feature of the Electron app since phase 6.
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
+mod analytics;
 mod commands;
 mod core;
+mod doctor;
 mod engine;
+mod export;
 mod focus;
 mod game;
 mod hook;
@@ -17,11 +19,14 @@ mod keymap;
 mod lcu;
 mod liveclient;
 mod log;
+mod migrate;
+mod online;
 mod overlay;
 mod paths;
 mod startup;
 mod store;
 mod tray;
+mod update;
 mod window;
 
 use std::path::PathBuf;
@@ -63,7 +68,17 @@ impl hook::Sink for HookSink {
 }
 
 fn main() {
+    if std::env::args().any(|a| a == doctor::FLAG) {
+        std::process::exit(doctor::run());
+    }
+    let context = tauri::generate_context!();
+    let release = startup::is_release(&context.config().identifier);
     let data = paths::data_dir();
+    // Before anything creates the data folder. Test builds have a folder of their own and take over nothing.
+    let migration = match data.parent() {
+        Some(parent) if release => migrate::migrate_legacy_data(&data, &parent.join(migrate::LEGACY_DIR_NAME)),
+        _ => migrate::MigrateResult::Skipped,
+    };
     let log_path = paths::log_path(&data);
     log::init(log_path.clone());
     log::log(format!(
@@ -72,11 +87,18 @@ fn main() {
         std::env::consts::OS,
         data.display()
     ));
+    if migration != migrate::MigrateResult::Skipped {
+        log::log(format!("legacy data: {migration:?}"));
+    }
+    if !release {
+        log::log("development or test build: no usage statistics, no automatic update checks");
+    }
 
     let builder = tauri::Builder::default()
         // Must be registered first: a second launch only brings the running window forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show_main(app)))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build());
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_nspanel::init());
@@ -97,11 +119,20 @@ fn main() {
             commands::hook_open_permission_settings,
             commands::app_info,
             commands::app_open_log,
+            commands::matches_save_share_card,
+            commands::save_csv,
+            commands::update_get,
+            commands::update_check,
+            commands::update_download,
+            commands::update_open_notes,
         ])
         .setup(move |app| {
             let version = app.package_info().version.to_string();
             let core = Arc::new(Core::open(&data, &version));
             app.manage(core.clone());
+            app.manage(commands::start_analytics(&core, &data, &version, release));
+            let updates = commands::update_checker(app.handle(), &version);
+            app.manage(updates.clone());
             app.manage(lcu::resolver::ResultResolver::default());
             hook::init(Box::new(HookSink { core: core.clone(), app: app.handle().clone() }));
             commands::apply_listen_mode(&core);
@@ -123,9 +154,12 @@ fn main() {
             } else {
                 window::show_main(app.handle());
             }
+            if release {
+                updates.spawn();
+            }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build the Tauri app");
 
     app.run(|handle, event| match event {
@@ -137,12 +171,15 @@ fn main() {
         // First of all, save the open session.
         RunEvent::Exit => {
             if let Some(core) = handle.try_state::<Arc<Core>>() {
-                let _ = core.finish_active("quit", jsfmt::now_ms());
+                commands::capture_events(handle, &core.finish_active("quit", jsfmt::now_ms()));
             }
             if let Some(hotkey) = handle.try_state::<hotkey::Hotkey>() {
                 hotkey.dispose(&hotkey::SystemShortcuts(handle.clone()));
             }
             hook::shutdown();
+            if let Some(analytics) = handle.try_state::<analytics::Analytics>() {
+                analytics.flush(analytics::FLUSH_TIMEOUT);
+            }
             log::log("app exit");
         }
         _ => {}
@@ -159,7 +196,7 @@ mod tests {
             .lines()
             .filter_map(|l| l.trim().strip_prefix("commands::")?.strip_suffix(','))
             .collect();
-        assert!(handlers.len() >= 14);
+        assert!(handlers.len() >= 20);
         for name in handlers {
             assert!(include_str!("../build.rs").contains(&format!("\"{name}\"")), "build.rs: {name}");
             let permission = format!("\"allow-{}\"", name.replace('_', "-"));

@@ -62,4 +62,10 @@ const COMMANDS: &[&str] = &[
     "hook_open_permission_settings",
     "app_info",
     "app_open_log",
+    "matches_save_share_card",
+    "save_csv",
+    "update_get",
+    "update_check",
+    "update_download",
+    "update_open_notes",
 ];

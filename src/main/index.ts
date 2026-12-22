@@ -243,7 +243,7 @@ async function main(): Promise<void> {
     version: app.getVersion(),
     logPath,
     userData,
-    electron: process.versions.electron,
+    runtime: `Electron ${process.versions.electron}`,
     platform: process.platform,
     overlayHotkey: { label: hotkeyLabel, registered: overlayHotkey.registered }
   }));

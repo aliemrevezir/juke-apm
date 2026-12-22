@@ -15,14 +15,21 @@ describe('parseLsappinfo', () => {
   });
 });
 
-describe('parseLsappinfo (newer macOS key names)', () => {
-  it('reads bundleID with or without quotes around the key', () => {
-    expect(parseLsappinfo('bundleID="com.riotgames.LeagueofLegends.GameClient"\nname="League of Legends"\n')).toEqual({
-      app: 'League of Legends',
+/** Real `lsappinfo info -only bundleid -only name` output on macOS 27.2.1 */
+const newFormat = (name: string, bundleId: string | null) =>
+  `"${name}" ASN:0x0-0x375074d: (in front) \n    bundleID=${bundleId ? `"${bundleId}"` : '[ NULL ] '}\n    bundle path=[ NULL ] \n    executable path=[ NULL ] \n !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none \n\n`;
+
+describe('parseLsappinfo (macOS 27 format)', () => {
+  it('reads the bundle id and the leading name', () => {
+    expect(parseLsappinfo(newFormat('League Of Legends', 'com.riotgames.LeagueofLegends.GameClient'))).toEqual({
+      app: 'League Of Legends',
       bundleId: 'com.riotgames.LeagueofLegends.GameClient',
       isLoL: true
     });
-    expect(parseLsappinfo('    "bundleID" = "com.brave.Browser"\n')).toMatchObject({ bundleId: 'com.brave.Browser', isLoL: false });
+    expect(parseLsappinfo(newFormat('Juke APM', 'dev.aliemrevezir.juke-apm'))).toEqual({ app: 'Juke APM', bundleId: 'dev.aliemrevezir.juke-apm', isLoL: false });
+  });
+  it('reads a [ NULL ] bundle id as empty', () => {
+    expect(parseLsappinfo(newFormat('universalaccessd', null))).toEqual({ app: 'universalaccessd', bundleId: '', isLoL: false });
   });
 });
 

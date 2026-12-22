@@ -200,11 +200,12 @@ while ($true) {
 
 /**
  * Reads the app name and bundle id from `lsappinfo info` output. The key names depend on the macOS version:
- * older ones print `"CFBundleIdentifier"="…"` and `"LSDisplayName"="…"`, newer ones `bundleID="…"` and `name="…"`.
+ * older ones print `"CFBundleIdentifier"="…"` and `"LSDisplayName"="…"`. Newer ones (seen on 27.2.1) print
+ * `bundleID="…"` and put the quoted name at the start of the first line; missing values are `[ NULL ]`.
  */
 export function parseLsappinfo(out: string): Omit<FocusState, 'known'> {
-  const bundleId = /"?\b(?:CFBundleIdentifier|bundleID)\b"?\s*=\s*"([^"]*)"/i.exec(out)?.[1] ?? '';
-  const app = /"?\b(?:LSDisplayName|name)\b"?\s*=\s*"([^"]*)"/i.exec(out)?.[1] ?? '';
+  const bundleId = /(?:"CFBundleIdentifier"|\bbundleID)="([^"]*)"/.exec(out)?.[1] ?? '';
+  const app = (/"LSDisplayName"="([^"]*)"/.exec(out) ?? /^\s*"([^"]*)"\s+ASN:/.exec(out))?.[1] ?? '';
   return { app, bundleId, isLoL: bundleId.startsWith(LOL_BUNDLE_PREFIX) };
 }
 

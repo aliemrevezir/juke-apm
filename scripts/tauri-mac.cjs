@@ -20,7 +20,7 @@ const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit", cwd: root
 
 run("npx", ["tauri", "build", "--bundles", "app"]);
 const app = path.join(root, "src-tauri/target/release/bundle/macos/Juke APM.app");
-signApp(app);
+signApp(app, { hardened: true });
 
 fs.mkdirSync(release, { recursive: true });
 const dmg = path.join(release, MAC);

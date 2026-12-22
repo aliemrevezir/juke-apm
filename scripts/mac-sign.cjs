@@ -31,8 +31,12 @@ function findIdentity(name) {
   return null;
 }
 
-/** Signs and verifies the app. False: it stays ad-hoc signed. */
-function signApp(app) {
+/**
+ * Signs and verifies the app. False: it stays ad-hoc signed.
+ * hardened: macOS then refuses libraries injected from outside (DYLD_INSERT_LIBRARIES), which would otherwise
+ * inherit the app's Accessibility permission. Not for Electron: its frameworks would need entitlements.
+ */
+function signApp(app, { hardened = false } = {}) {
   if (NAME === "-") {
     console.log("  • mac-sign: JUKE_SIGN_IDENTITY=-, the ad-hoc signature stays");
     return false;
@@ -46,7 +50,7 @@ function signApp(app) {
     return false;
   }
   // --deep: also signs Electron's frameworks and helper apps
-  execFileSync("/usr/bin/codesign", ["--force", "--deep", "--sign", sha1, app], { stdio: "inherit" });
+  execFileSync("/usr/bin/codesign", ["--force", "--deep", ...(hardened ? ["--options", "runtime"] : []), "--sign", sha1, app], { stdio: "inherit" });
   execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", app], { stdio: "inherit" });
   const req = execFileSync("/usr/bin/codesign", ["-d", "-r-", app], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   console.log(`  • mac-sign: signed with "${NAME}" → ${req.trim().split("\n").pop()}`);

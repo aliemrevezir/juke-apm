@@ -11,10 +11,8 @@ export async function installBridge(): Promise<BridgeKind> {
       // The preload already exposed window.lolapm.
       return kind;
     case 'tauri':
-      // No Tauri implementation yet (docs/tauri-migration-plan.md, phase 2): use the mock so the UI still loads.
-      console.warn('[bridge] Tauri runtime detected but no Tauri bridge is installed yet; using the mock.');
-      await import('../mock');
-      return 'mock';
+      await import('./tauri');
+      return kind;
     case 'mock':
       await import('../mock');
       return kind;

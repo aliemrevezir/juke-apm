@@ -1,10 +1,10 @@
 # Tauri build: feature parity with the Electron app
 
-State after phase 6 of the migration. Every feature of the Electron app has a counterpart in `src-tauri/`; what is
+State after phase 7 of the migration, before the preview. Every feature of the Electron app has a counterpart in `src-tauri/`; what is
 still open is listed below the tables.
 
 "Tested" says how: **unit** (Rust or vitest cases, mostly the same ones as the Electron code), **app** (checked in a
-signed test build on macOS, with a simulated match).
+signed test build on macOS, with a simulated and one real match).
 
 ## App and system
 
@@ -43,20 +43,39 @@ New in the Tauri build: the open session is written to disk every 30 seconds and
 - The hook doctor prints counts, not key codes.
 - The `lol-apm-cpc` copy skips symbolic links, which Chromium leaves behind for its running process.
 
+## First real match
+
+Both apps recorded the same 20-minute match side by side on macOS. Clicks: 1882 (Tauri) and 1881 (Electron). Keys: the
+same for every key except the modifiers, which only the Electron app was set to count. The overlay stayed on the
+game's display and followed every switch to another app and back.
+
+## Packaging
+
+| Command | Result |
+| --- | --- |
+| `npm run tauri:package` | `release/Juke-APM-mac-arm64.dmg`, signed with the release certificate: 2.0 MB (Electron 0.2.0: 89 MB) |
+| `npm run tauri:package:win` | `release/Juke-APM-Setup-win-x64.exe`, on Windows only |
+| `npm run tauri:checksums` | `release/SHA256SUMS.txt` over both files |
+
+The `windows-installer` workflow builds the Windows installer, installs it over Electron 0.2.0 and checks that the old
+app and its launch-at-login entry are gone, the data is still there and the new app starts.
+
 ## Still open
 
-Before the cut-over (phase 7):
+Before the cut-over:
 
-1. Packaging: signing, the dmg and the Windows installer are still made for Electron only (`bundle.active` is off).
-2. Windows: nothing of the Tauri build has been run there yet.
-3. The Windows installer has to remove the Electron version and its login item, or users end up with both.
-4. Installing over the Electron app on macOS: does the Accessibility permission carry over?
+1. Windows: the installer, its hook and the workflow have not been run yet. Counting, overlay and tray need a real PC
+   with the game.
+2. Installing over the Electron app on macOS: does the Accessibility permission carry over? The signature requirement
+   is identical, so it should.
+3. The version number is still 0.2.0. An app with the same number would not be offered as an update.
 
 To check by hand on macOS:
 
-5. A real match from start to end: overlay, counting, saved record, result.
-6. The overlay shortcut, the tray menu, launch at login, the privacy pane buttons.
-7. Saving a CSV and a share card, and the card next to one from the Electron build.
-8. Update banner and usage statistics in a released build. Test builds have both switched off.
+4. The win or loss of a match, looked up in the game's client.
+5. The overlay shortcut, the tray menu, launch at login, the privacy pane buttons.
+6. Saving a CSV and a share card, and the card next to one from the Electron build.
+7. Update banner and usage statistics in a released build. Test builds have both switched off.
 
-Optional: removing the Chromium cache folders that the Electron app leaves in the data folder (decision D5).
+The dmg window has no background picture or icon layout. Optional: removing the Chromium cache folders that the
+Electron app leaves in the data folder (decision D5).

@@ -1,0 +1,43 @@
+# Builds the Windows installer of the Tauri app and tries it over the last Electron release. Started by hand;
+# the installer is an artifact of the run, nothing is published.
+name: windows-installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the installer
+        run: npm run tauri:package:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: release/
+          if-no-files-found: error
+
+      - name: Install over the Electron app, start, uninstall
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1

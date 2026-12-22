@@ -1,6 +1,7 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, screen, type Display } from 'electron';
 import { join } from 'node:path';
 import { log } from '../log';
+import { findGameWindow, type Rect } from './gameWindow';
 
 export const OVERLAY_WIDTH = 236;
 export const OVERLAY_HEIGHT = 118;
@@ -12,18 +13,27 @@ export const OVERLAY_HEIGHT = 118;
 export const OVERLAY_LEVEL = 'screen-saver' as const;
 export const OVERLAY_RELATIVE_LEVEL = 1;
 const MARGIN = 12;
+/** While the overlay is up, check this often whether the game moved to another display */
+export const RELOCATE_MS = 10_000;
 
 /**
  * Oyun içi overlay penceresi: şeffaf, çerçevesiz, odak almaz, tıklamaları alttaki oyuna geçirir,
- * oyunun tam ekran katmanının bir üstünde durur. Sağ üst köşede sabit.
+ * oyunun tam ekran katmanının bir üstünde durur. Oyunun olduğu ekranın sağ üst köşesinde sabit.
  */
 export class OverlayWindow {
   private win: BrowserWindow | null = null;
+  /** Last requested visibility; showing waits until the game's display is known */
+  private wanted = false;
+  /** Where the game was last seen, for when the lookup fails */
+  private lastRect: Rect | null = null;
+  private locating = false;
+  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly preloadPath: string,
     private readonly rendererUrl: string | undefined,
-    private readonly rendererDir: string
+    private readonly rendererDir: string,
+    private readonly locate: () => Promise<Rect | null> = () => findGameWindow()
   ) {}
 
   isVisible(): boolean {
@@ -31,18 +41,52 @@ export class OverlayWindow {
   }
 
   setVisible(visible: boolean): void {
-    if (visible) this.show();
-    else this.hide();
+    this.wanted = visible;
+    if (!visible) {
+      this.stopTimer();
+      this.hide();
+      return;
+    }
+    if (!this.timer) this.timer = setInterval(() => void this.update(), RELOCATE_MS);
+    if (!this.isVisible()) void this.update();
   }
 
-  private show(): void {
+  /** Finds the game's display, then shows the overlay there or moves it there */
+  private async update(): Promise<void> {
+    if (this.locating) return;
+    this.locating = true;
+    let rect: Rect | null = null;
+    try {
+      rect = await this.locate();
+    } catch {
+      /* handled as not found */
+    } finally {
+      this.locating = false;
+    }
+    if (rect) this.lastRect = rect;
+    if (!this.wanted) return;
+    if (this.isVisible()) {
+      // Not found this time: stay where we are
+      if (rect) this.place(displayOf(rect));
+      return;
+    }
+    // Never the cursor's display: the mouse can be anywhere when the overlay comes up
+    const display = this.lastRect ? displayOf(this.lastRect) : screen.getPrimaryDisplay();
+    this.show(display);
+    log('overlay: gösterildi', { display: display.id, source: rect ? 'game-window' : this.lastRect ? 'last-known' : 'primary' });
+  }
+
+  private show(display: Display): void {
     if (!this.win || this.win.isDestroyed()) this.win = this.create();
-    if (this.win.isVisible()) return;
-    this.place();
+    this.place(display);
     // showInactive: oyundan odak çalmaz. Seviye her gösterimde yeniden verilir (gizle/göster sonrası korunmayabilir).
     this.win.setAlwaysOnTop(true, OVERLAY_LEVEL, OVERLAY_RELATIVE_LEVEL);
     this.win.showInactive();
-    log('overlay: gösterildi');
+  }
+
+  private stopTimer(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
   }
 
   private hide(): void {
@@ -52,16 +96,20 @@ export class OverlayWindow {
   }
 
   destroy(): void {
+    this.wanted = false;
+    this.stopTimer();
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }
 
-  /** Fare imlecinin bulunduğu ekranın sağ üst köşesi (oyun hangi ekrandaysa oraya) */
-  private place(): void {
+  /** Top right corner of the display; does nothing when already there */
+  private place(display: Display): void {
     if (!this.win) return;
-    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const area = display.workArea;
-    this.win.setBounds({ x: area.x + area.width - OVERLAY_WIDTH - MARGIN, y: area.y + MARGIN, width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT });
+    const next = { x: area.x + area.width - OVERLAY_WIDTH - MARGIN, y: area.y + MARGIN, width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT };
+    const cur = this.win.getBounds();
+    if (cur.x === next.x && cur.y === next.y) return;
+    this.win.setBounds(next);
   }
 
   private create(): BrowserWindow {
@@ -104,4 +152,9 @@ export class OverlayWindow {
     else void w.loadFile(join(this.rendererDir, 'overlay.html'));
     return w;
   }
+}
+
+function displayOf(rect: Rect): Display {
+  // Windows reports physical pixels, Electron's display list uses DIPs
+  return screen.getDisplayMatching(process.platform === 'win32' ? screen.screenToDipRect(null, rect) : rect);
 }

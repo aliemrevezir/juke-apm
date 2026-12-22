@@ -249,6 +249,28 @@ pub fn sanitize_settings_patch(patch: &Value) -> Map<String, Value> {
     out
 }
 
+/// New installations do not listen outside matches; whoever used the app before keeps what they had. The default
+/// in `default_settings` therefore stays true, for a missing settings file (it is only written on the first
+/// change) and for older files without the key. A new installation gets `false` written to its settings file.
+///
+/// New means: nothing at all in the data folder, nor in the folder of the app's old name (`legacy`). Any earlier
+/// run left at least a log there. Call before this run writes its first file. When in doubt, nothing changes.
+pub fn prepare_new_install(data: &Path, legacy: Option<&Path>) -> std::io::Result<bool> {
+    if !is_empty_or_missing(data) || legacy.is_some_and(|l| !is_empty_or_missing(l)) {
+        return Ok(false);
+    }
+    let Value::Object(settings) = serde_json::json!({ "listenAlways": false }) else { unreachable!() };
+    save_settings(data, &settings)?;
+    Ok(true)
+}
+
+fn is_empty_or_missing(dir: &Path) -> bool {
+    match std::fs::read_dir(dir) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
 /// `{ ...DEFAULT_SETTINGS, ...settings.json }`, as the Electron `SettingsStore` loads it, except that a known
 /// key with an unusable value falls back to its default. Unknown keys are kept for newer versions.
 pub fn load_settings(data: &Path) -> Map<String, Value> {
@@ -433,6 +455,56 @@ mod tests {
         assert_eq!(Value::Object(sanitize_settings_patch(&json!({ "language": "tr", "minSessionSec": 12.5 }))), json!({ "language": "tr", "minSessionSec": 13 }));
         assert_eq!(Value::Object(sanitize_settings_patch(&json!({ "minSessionSec": -4 }))), json!({ "minSessionSec": 0 }));
         assert!(sanitize_settings_patch(&json!("nope")).is_empty());
+    }
+
+    #[test]
+    fn a_new_installation_does_not_listen_outside_matches() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (data, legacy) = (tmp.path().join("juke-apm"), tmp.path().join("lol-apm-cpc"));
+        assert!(prepare_new_install(&data, Some(&legacy)).unwrap());
+        assert_eq!(load_settings(&data)["listenAlways"], false);
+        // Only this one is fixed, the others keep following the defaults
+        assert_eq!(std::fs::read_to_string(data.join("settings.json")).unwrap(), "{\n  \"listenAlways\": false\n}");
+
+        // Second launch, with the files of the first
+        std::fs::write(data.join("juke-apm.log"), "x").unwrap();
+        assert!(!prepare_new_install(&data, Some(&legacy)).unwrap());
+        assert_eq!(load_settings(&data)["listenAlways"], false);
+
+        // A folder that is there but empty is new as well
+        let empty = tmp.path().join("empty");
+        std::fs::create_dir(&empty).unwrap();
+        assert!(prepare_new_install(&empty, None).unwrap());
+    }
+
+    #[test]
+    fn earlier_users_without_a_settings_file_keep_listening() {
+        for file in ["matches/index.json", "analytics-id", "juke-apm.log", "last-version", "Preferences"] {
+            for folder in ["juke-apm", "lol-apm-cpc"] {
+                let tmp = tempfile::tempdir().unwrap();
+                let (data, legacy) = (tmp.path().join("juke-apm"), tmp.path().join("lol-apm-cpc"));
+                let path = tmp.path().join(folder).join(file);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, "x").unwrap();
+                assert!(!prepare_new_install(&data, Some(&legacy)).unwrap(), "{folder}/{file}");
+                assert!(!data.join("settings.json").exists());
+                assert_eq!(load_settings(&data)["listenAlways"], true);
+            }
+        }
+    }
+
+    #[test]
+    fn an_existing_settings_file_decides() {
+        for (saved, expected) in [
+            (json!({ "language": "tr" }), true), // from before the setting existed
+            (json!({ "listenAlways": true }), true),
+            (json!({ "listenAlways": false }), false),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            write(tmp.path(), "settings.json", &saved);
+            assert!(!prepare_new_install(tmp.path(), None).unwrap());
+            assert_eq!(load_settings(tmp.path())["listenAlways"], expected, "{saved}");
+        }
     }
 
     #[test]

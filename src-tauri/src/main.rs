@@ -75,10 +75,9 @@ fn main() {
     let release = startup::is_release(&context.config().identifier);
     let data = paths::data_dir();
     // Before anything creates the data folder. Test builds have a folder of their own and take over nothing.
-    let migration = match data.parent() {
-        Some(parent) if release => migrate::migrate_legacy_data(&data, &parent.join(migrate::LEGACY_DIR_NAME)),
-        _ => migrate::MigrateResult::Skipped,
-    };
+    let legacy = data.parent().filter(|_| release).map(|parent| parent.join(migrate::LEGACY_DIR_NAME));
+    let migration = legacy.as_deref().map_or(migrate::MigrateResult::Skipped, |l| migrate::migrate_legacy_data(&data, l));
+    let new_install = store::prepare_new_install(&data, legacy.as_deref());
     let log_path = paths::log_path(&data);
     log::init(log_path.clone());
     log::log(format!(
@@ -89,6 +88,11 @@ fn main() {
     ));
     if migration != migrate::MigrateResult::Skipped {
         log::log(format!("legacy data: {migration:?}"));
+    }
+    match new_install {
+        Ok(true) => log::log("new installation: listens only during matches"),
+        Ok(false) => {}
+        Err(e) => log::log(format!("settings of the new installation not written: {e}")),
     }
     if !release {
         log::log("development or test build: no usage statistics, no automatic update checks");

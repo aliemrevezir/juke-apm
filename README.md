@@ -99,7 +99,7 @@ Juke APM checks [Releases](https://github.com/aliemrevezir/juke-apm/releases) a 
 | **EAPM** | APM without repeats of the same key or button within 100 ms, which filters right-click spam. |
 | **CPS** | Clicks in the last second, plus a 5-second average. |
 
-Sessions shorter than 60 seconds are dropped. Outside a match the counter still runs but saves nothing, unless you start a manual session from the Live tab.
+Sessions shorter than 60 seconds are dropped. Outside a match nothing is saved, unless you start a manual session from the Live tab. New installations do not count outside matches at all; *Listen outside matches too* in Settings turns that on.
 
 ## Build from source
 

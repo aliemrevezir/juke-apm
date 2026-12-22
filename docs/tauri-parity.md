@@ -43,6 +43,12 @@ New in the Tauri build: the open session is written to disk every 30 seconds and
 - The hook doctor prints counts, not key codes.
 - The `lol-apm-cpc` copy skips symbolic links, which Chromium leaves behind for its running process.
 
+## Different from the Electron app
+
+New installations do not listen outside matches (`listenAlways` is off). Anyone with data from an earlier version keeps
+what they had, also without a saved setting. A missing macOS permission is now reported while nothing is listening, not
+only when a match starts.
+
 ## First real match
 
 Both apps recorded the same 20-minute match side by side on macOS. Clicks: 1882 (Tauri) and 1881 (Electron). Keys: the

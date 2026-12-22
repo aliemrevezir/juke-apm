@@ -211,8 +211,16 @@ pub async fn session_stop_manual(app: AppHandle, core: State<'_, Arc<Core>>) -> 
 }
 
 #[tauri::command]
-pub async fn hook_restart() -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(hook::restart).await.map_err(|e| e.to_string())
+pub async fn hook_restart(core: State<'_, Arc<Core>>) -> Result<Value, String> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        hook::restart();
+        // The restart listens; outside a match that may not be wanted
+        apply_listen_mode(&core);
+        hook::status()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Opens the macOS privacy pane. Nothing to open on Windows.

@@ -1,4 +1,4 @@
-//! Pure matchers that find a recorded match in the client's data. Twin of `src/main/lcu/result.ts`.
+//! Pure matchers that find a recorded match in the client's data.
 //!
 //! The Live Client API has no match id, so matches are recognized by time, length and team. When in doubt the
 //! answer is `None`: no result is better than a wrong one.

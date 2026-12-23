@@ -1,4 +1,4 @@
-//! Anonymous usage statistics (PostHog, EU server). Twin of `src/main/analytics.ts`.
+//! Anonymous usage statistics (PostHog, EU server).
 //!
 //! - The id is a random UUID made on the first start (`<data>/analytics-id`). No account names, no key data.
 //! - Nothing is sent when the setting is off, and nothing at all from a development or test build.
@@ -47,7 +47,7 @@ impl Analytics {
     }
 
     fn start_with(data: &Path, version: &str, platform: &str, arch: &str, enabled: Enabled, post: Post) -> Self {
-        // `runtime` tells the Tauri builds from the Electron ones, which do not have it
+        // `runtime` tells these versions from the Electron ones (up to 0.2.0), which do not have it
         let base = json!({ "app_version": version, "platform": platform, "arch": arch, "packaged": true, "runtime": "tauri" });
         let analytics = Self::new(load_or_create_distinct_id(data), enabled, base, post);
         let (previous, changed) = record_app_version(data, version);
@@ -167,8 +167,6 @@ mod tests {
         };
         (sent, Arc::new(post))
     }
-
-    // ── same cases as src/main/analytics.test.ts ──
 
     #[test]
     fn events_go_to_the_eu_server_with_the_anonymous_id_and_the_base_properties() {

@@ -1,5 +1,5 @@
-//! Commands behind the Tauri bridge (`src/renderer/bridge/tauri.ts`). Names mirror the Electron IPC channels
-//! (`matches:list` → `matches_list`), and payloads keep the shapes of `src/shared/bridge.ts`.
+//! Commands behind the Tauri bridge (`src/renderer/bridge/tauri.ts`). Payloads have the shapes of
+//! `src/shared/bridge.ts`.
 //! Commands that touch files or wait are async, so they never block the main thread.
 
 use std::collections::HashSet;
@@ -180,7 +180,7 @@ pub fn toggle_overlay(app: &AppHandle) {
     });
 }
 
-/// Like Electron's `shell.openPath`: resolves to an error message, or "" on success.
+/// Resolves to an error message, or "" on success.
 #[tauri::command]
 pub async fn matches_open_folder(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<String, String> {
     let dir = core.store.lock().unwrap().dir().to_path_buf();
@@ -229,7 +229,7 @@ pub async fn hook_open_permission_settings(app: AppHandle, core: State<'_, Arc<C
     permission::guide(&app, &core)
 }
 
-/// Like Electron's `shell.showItemInFolder(logPath)`.
+/// Shows the log file in Finder or Explorer.
 #[tauri::command]
 pub async fn app_open_log(app: AppHandle, paths: State<'_, AppPaths>) -> Result<(), String> {
     let target = if paths.log.exists() { paths.log.clone() } else { paths.data.clone() };

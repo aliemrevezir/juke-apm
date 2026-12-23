@@ -16,7 +16,7 @@ pub fn t<'a>(lang: &str, key: &'a str) -> &'a str {
     find(lang).or_else(|| find("en")).unwrap_or(key)
 }
 
-/// The overlay shortcut, in the form Electron and the global-shortcut plugin both parse.
+/// The overlay shortcut, in the form that the global-shortcut plugin parses.
 pub fn hotkey_accelerator() -> &'static str {
     data()["hotkey"]["accelerator"].as_str().unwrap_or_default()
 }

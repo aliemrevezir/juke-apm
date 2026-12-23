@@ -39,7 +39,7 @@ pub fn get_local(scheme: Scheme, port: u16, path: &str, authorization: Option<&s
         Scheme::Http => "http",
         Scheme::Https => "https",
     };
-    // Same limits as the Electron build: `timeout` to connect, twice that for the whole request
+    // `timeout` to connect, twice that for the whole request
     let mut req = agent()
         .get(format!("{scheme}://127.0.0.1:{port}{path}"))
         .header("Accept", "application/json")

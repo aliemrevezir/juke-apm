@@ -73,7 +73,7 @@ Each release ships a `SHA256SUMS.txt` so you can verify your download.
 
 > **The app is not notarized by Apple or signed for Windows yet.**
 > **Windows:** on the SmartScreen prompt click *More info › Run anyway*.
-> **macOS:** right-click the app › *Open*, then allow **Accessibility** once under System Settings › Privacy & Security so it can count key presses. From 0.2.0 on, the app is signed with the same certificate on every release, so this permission stays when you update.
+> **macOS:** try to open the app once, then click *Open Anyway* under *System Settings › Privacy & Security* (on macOS 14 and older, right-click the app › *Open* also works). Then allow **Accessibility** once under System Settings › Privacy & Security so it can count key presses. From 0.2.0 on, the app is signed with the same certificate on every release, so this permission stays when you update.
 > For the overlay, set the game to **Borderless** window mode.
 
 ### Updates
@@ -87,7 +87,7 @@ Juke APM checks [Releases](https://github.com/aliemrevezir/juke-apm/releases) a 
 - **Your data stays on your machine** as plain JSON files:
   - macOS: `~/Library/Application Support/juke-apm/`
   - Windows: `%APPDATA%\juke-apm\`
-- **Anonymous usage counts** (app version and platform, match start and end with duration, mode, champion and average APM/CPS; never key data or your account name) can be turned off in Settings. Builds run from source with `npm run dev` never send them.
+- **Anonymous usage counts** (app version and platform, match start and end with duration, mode, champion and average APM/CPS; never key data or your account name) can be turned off in Settings. Builds run from source never send them.
 - **Update check:** the app asks the public GitHub API for the latest release. Nothing about you is sent beyond a normal web request.
 
 ## How it counts
@@ -103,7 +103,7 @@ Sessions shorter than 60 seconds are dropped. Outside a match nothing is saved, 
 
 ## Build from source
 
-Requirements: a current Node.js LTS release and npm.
+Requirements: a current Node.js LTS release, npm, [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system (Xcode Command Line Tools on macOS, the C++ build tools on Windows).
 
 ```bash
 git clone https://github.com/aliemrevezir/juke-apm.git
@@ -112,24 +112,18 @@ npm install
 npm run dev
 ```
 
-If npm skipped the Electron binary or the `uiohook-napi` prebuild:
-
-```bash
-npm install-scripts approve electron uiohook-napi && node node_modules/electron/install.js
-```
-
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Run the app with hot reload |
-| `npm test` | Unit tests (Vitest) |
-| `npm run typecheck` | TypeScript checks for main and renderer |
-| `npm run doctor` | Print key and click events for 8 seconds, to debug permissions |
+| `npm test` | TypeScript unit tests (Vitest) |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests; run `npm run build:renderer` once before |
+| `npm run typecheck` | TypeScript checks |
+| `npm run doctor` | Count key and click events for a few seconds, to debug permissions |
 | `npm run setup:signing` | One time, macOS: create the local code-signing certificate (see below) |
 | `npm run package` | macOS arm64 `.dmg` in `release/` |
-| `npm run package:win` | Windows x64 installer in `release/` |
-| `npm run tauri:package` | The Tauri build that will replace Electron: macOS arm64 `.dmg` in `release/` |
-| `npm run tauri:package:win` | The same for Windows, on a Windows PC |
-| `npm run dev:browser` | UI in a browser with mock data, no Electron needed |
+| `npm run package:win` | Windows x64 installer in `release/`, on a Windows PC |
+| `npm run checksums` | `SHA256SUMS.txt` over the files in `release/` |
+| `npm run dev:browser` | UI in a browser with mock data, no Rust needed |
 
 ### Code signing on macOS
 
@@ -139,13 +133,12 @@ macOS ties Accessibility and Input Monitoring permissions to an app's signature.
 
 ```
 src/
-  shared/    pure TypeScript: metrics engine, summaries, live data parser, CSV, i18n
-  main/      Electron main process: input hook, match poller, sessions, storage, overlay, tray
-  preload/   the window.lolapm bridge
+  shared/    pure TypeScript: types, metrics engine, summaries, live data parser, CSV, i18n
   renderer/  React UI: Live, History, Stats, Settings, overlay, share card
+src-tauri/   the app itself, in Rust (Tauri): input hook, match poller, sessions, storage, overlay, tray
 scripts/     packaging and diagnostics helpers
-config/      Vite, electron-vite, Vitest and TypeScript configs
-build/       app icons used by electron-builder
+config/      Vite, Vitest and TypeScript configs
+build/       source of the app icons in src-tauri/icons
 docs/        screenshots and brand assets for this README
 ```
 
@@ -153,7 +146,7 @@ UI strings live in `src/shared/i18n/en.ts` and `tr.ts`; both must have the same 
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Please open an [issue](https://github.com/aliemrevezir/juke-apm/issues) first for larger changes, and run `npm test` and `npm run typecheck` before sending a PR.
+Bug reports, ideas and pull requests are welcome. Please open an [issue](https://github.com/aliemrevezir/juke-apm/issues) first for larger changes, and run the tests and `npm run typecheck` before sending a PR.
 
 ## Part of Juke Lab
 

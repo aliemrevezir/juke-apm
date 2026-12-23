@@ -1,6 +1,7 @@
 # Juke APM: Electron → Tauri 2 migration plan
 
-Status: **proposal, not started.** No code in this repository changes with this document.
+> **Done.** Kept for its decisions and measurements. 0.3.0 is the first release on Tauri. The paths under `src/main`
+> and `src/preload` named below are last in the tag `v0.3.0`.
 
 Author: Claude, for Ali · Date: 2026-12-19 · Based on `main` at `6366152` (v0.2.0)
 

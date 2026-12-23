@@ -1,5 +1,5 @@
-//! Appends to the same log file as the Electron build (`<data>/juke-apm.log`), with a `[tauri]` tag so the
-//! two runtimes can be told apart. Never creates the data folder: if it does not exist yet, lines only go to
+//! Appends to `<data>/juke-apm.log`. The `[tauri]` tag tells the lines from those of the Electron versions (up
+//! to 0.2.0) in the same file. Never creates the data folder: if it does not exist yet, lines only go to
 //! stderr. Never logs key content.
 
 use std::io::Write;

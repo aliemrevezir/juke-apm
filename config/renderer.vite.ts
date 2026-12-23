@@ -1,6 +1,5 @@
-// One renderer (UI) build definition shared by every runtime: electron-vite (Electron), plain Vite for the
-// in-browser mock (npm run dev:browser) and plain Vite for the static build a Tauri shell will load
-// (npm run build:renderer). See docs/tauri-migration-plan.md, phase 1.
+// One renderer (UI) build definition for both uses: the static build that the app loads (npm run
+// build:renderer) and the in-browser mock (npm run dev:browser).
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 

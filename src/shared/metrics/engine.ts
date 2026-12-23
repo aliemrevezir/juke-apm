@@ -25,7 +25,7 @@ export interface SessionResult {
 const emptyClicks = (): ClickCounts => ({ left: 0, right: 0, middle: 0, other: 0 });
 
 /**
- * APM / CPS motoru. Saf TS: Electron'a bağımlı değil, vitest ile test edilir.
+ * APM / CPS motoru. Saf TS. Uygulama Rust ikizini kullanır (src-tauri/src/engine.rs); bu sürüm sahte veride çalışır ve ikizin doğru saydığını test eder.
  * - Aksiyon = tuş basışı (otomatik tekrar hariç) + fare tıklaması (mousedown).
  * - Kayıt yokken yalnızca kayan pencereler çalışır (Canlı önizleme).
  * - Kayıt sürerken saniyelik bucket'lar, tuş sayıları ve zirveler tutulur.

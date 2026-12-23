@@ -1,5 +1,4 @@
-//! The headless core: metrics engine, sessions, the state of the game and the stores. Twin of
-//! `src/main/session/manager.ts`.
+//! The headless core: metrics engine, sessions, the state of the game and the stores.
 //!
 //! - The game started → automatic recording, if `autoRecord` is on and no manual session runs.
 //! - GameEnd → the recording is saved with its result. API gone → the same after a grace time, unless the
@@ -637,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn usage_statistics_have_the_electron_properties_and_nothing_personal() {
+    fn usage_statistics_have_the_known_properties_and_nothing_personal() {
         let (_tmp, core) = core_with(json!({ "minSessionSec": 60 }));
         let tracked = |outs: Vec<Out>| -> Vec<(&'static str, Value)> {
             outs.into_iter().filter_map(|o| if let Out::Track { event, props } = o { Some((event, props)) } else { None }).collect()
@@ -663,7 +662,7 @@ mod tests {
         assert_eq!(short, [("match_ended", json!({ "saved": false, "reason": "too-short", "duration_sec": 30 }))]);
     }
 
-    // ── same cases as src/main/session/manager.test.ts ──
+    // ── sessions around a match ──
 
     const T0: f64 = 1_793_754_000_000.0;
     const Q: u32 = 16;

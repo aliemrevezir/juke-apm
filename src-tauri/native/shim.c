@@ -164,8 +164,8 @@ void juke_overlay_hide(void *handle) {
     ShowWindow((HWND) handle, SW_HIDE);
 }
 
-// Launch at login: the per-user Run key, under the value name the Electron build used (its default
-// AppUserModelId), so switching builds never leaves two entries. Returns 0 on success, else -1 with a message.
+// Launch at login: the per-user Run key, under the value name of the Electron versions (up to 0.2.0),
+// so updating never leaves two entries. Returns 0 on success, else -1 with a message.
 int32_t juke_login_item(int32_t enabled, char *error, size_t error_len) {
     static const WCHAR *key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     static const WCHAR *value = L"electron.app.Juke APM";

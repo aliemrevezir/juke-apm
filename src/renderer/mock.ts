@@ -1,6 +1,6 @@
 /**
- * Tarayıcıda (Electron dışında) arayüzü denemek için sahte API.
- * `window.lolapm` yoksa bridge/index.ts (installBridge) bunu yükler. Üretim paketine girmez (yalnızca tarayıcı modunda import edilir).
+ * Tarayıcıda (uygulama dışında) arayüzü denemek için sahte API.
+ * Tauri içinde değilsek bridge/index.ts (installBridge) bunu yükler. Üretim paketine girmez (yalnızca tarayıcı modunda import edilir).
  */
 import type { AppState, MatchRecord, MatchSummary, Settings } from '@shared/types';
 import { DEFAULT_SETTINGS } from '@shared/types';

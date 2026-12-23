@@ -13,33 +13,21 @@
   "bugs": {
     "url": "https://github.com/aliemrevezir/juke-apm/issues"
   },
-  "main": "out/main/index.js",
   "type": "commonjs",
   "scripts": {
-    "dev": "electron-vite dev -c config/electron.vite.config.ts",
+    "dev": "tauri dev",
     "dev:browser": "vite -c config/vite.browser.config.ts",
-    "build": "electron-vite build -c config/electron.vite.config.ts",
+    "build": "tauri build --no-bundle",
     "build:renderer": "vite build -c config/vite.renderer.config.ts",
     "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build --no-bundle",
-    "tauri:package": "node scripts/tauri-mac.cjs",
-    "tauri:package:win": "tauri build --bundles nsis && node scripts/release-assets.cjs",
-    "tauri:checksums": "node scripts/release-assets.cjs",
-    "tauri:doctor": "cargo run --manifest-path src-tauri/Cargo.toml -- --doctor",
-    "preview": "electron-vite preview -c config/electron.vite.config.ts",
-    "start": "electron-vite preview -c config/electron.vite.config.ts",
     "typecheck": "tsc --noEmit -p config/tsconfig.node.json && tsc --noEmit -p config/tsconfig.web.json",
     "test": "vitest run -c config/vitest.config.ts",
     "test:watch": "vitest -c config/vitest.config.ts",
-    "doctor": "electron scripts/hook-doctor.cjs",
+    "doctor": "cargo run --manifest-path src-tauri/Cargo.toml -- --doctor",
     "setup:signing": "bash scripts/setup-signing.sh",
-    "package": "electron-vite build -c config/electron.vite.config.ts && electron-builder --mac --arm64 --publish never",
-    "package:dir": "electron-vite build -c config/electron.vite.config.ts && electron-builder --mac --arm64 --dir --publish never",
-    "package:win": "electron-vite build -c config/electron.vite.config.ts && electron-builder --win --x64 --publish never"
-  },
-  "dependencies": {
-    "uiohook-napi": "^1.5.5"
+    "package": "node scripts/tauri-mac.cjs",
+    "package:win": "tauri build --bundles nsis && node scripts/release-assets.cjs",
+    "checksums": "node scripts/release-assets.cjs"
   },
   "devDependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -48,78 +36,11 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
-    "electron": "^45.2.2",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.10.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.1.0"
-  },
-  "build": {
-    "electronLanguages": [
-      "en",
-      "tr"
-    ],
-    "appId": "dev.aliemrevezir.juke-apm",
-    "productName": "Juke APM",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "out/**",
-      "package.json",
-      "!**/node_modules/uiohook-napi/{libuiohook,src,binding.gyp}{,/**/*}",
-      "!**/node_modules/uiohook-napi/prebuilds/{darwin-x64,linux-*,win32-arm64}{,/**/*}"
-    ],
-    "asarUnpack": [
-      "**/node_modules/uiohook-napi/**"
-    ],
-    "npmRebuild": false,
-    "afterSign": "scripts/mac-sign.cjs",
-    "afterAllArtifactBuild": "scripts/dmg-ulmo.cjs",
-    "mac": {
-      "category": "public.app-category.utilities",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ],
-      "identity": "-",
-      "hardenedRuntime": false,
-      "extendInfo": {
-        "LSUIElement": false
-      }
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.png"
-    },
-    "dmg": {
-      "writeUpdateInfo": false
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "differentialPackage": false,
-      "artifactName": "Juke-APM-Setup-${version}.${ext}"
-    }
-  },
-  "allowScripts": {
-    "electron@45.2.2": true,
-    "uiohook-napi@1.5.5": true
   }
 }

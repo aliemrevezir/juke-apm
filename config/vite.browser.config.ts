@@ -1,4 +1,4 @@
-// Try the UI in a browser without Electron: npm run dev:browser (window.lolapm comes from src/renderer/mock.ts)
+// Try the UI in a browser, without the app: npm run dev:browser (window.lolapm comes from src/renderer/mock.ts)
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { rendererAlias, rendererPlugins, rendererRoot, root } from './renderer.vite';

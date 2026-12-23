@@ -1,4 +1,4 @@
-//! Tray icon and its menu, matching `createTray()` in `src/main/index.ts`.
+//! Tray icon and its menu.
 
 use std::sync::Mutex;
 

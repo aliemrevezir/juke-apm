@@ -1,4 +1,4 @@
-//! `juke-apm --doctor`: is global input allowed, and do events arrive? Twin of `scripts/hook-doctor.cjs`.
+//! `juke-apm --doctor`: is global input allowed, and do events arrive?
 //! Prints counts only, never which key was pressed.
 //!
 //! macOS checks the permission of the program that starts it, so from a terminal this answers for the terminal.

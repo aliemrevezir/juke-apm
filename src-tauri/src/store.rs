@@ -1,7 +1,7 @@
-//! Twin of the Electron build's storage (`src/main/storage/store.ts`):
+//! Matches and settings on disk, in the format of the Electron versions (up to 0.2.0):
 //! `<data>/matches/<id>.json` (full record), `<data>/matches/index.json` (summaries), `<data>/settings.json`.
 //!
-//! Records and summaries are kept as JSON values, so every field the Electron build writes survives a round
+//! Records and summaries are kept as JSON values, so every field those versions wrote survives a round
 //! trip, and new files are written in the same compact `JSON.stringify` form with an atomic tmp + rename.
 
 use std::collections::BTreeMap;
@@ -230,7 +230,7 @@ pub fn default_settings() -> Map<String, Value> {
 const BOOL_SETTINGS: [&str; 8] =
     ["autoRecord", "listenAlways", "countModifiers", "keepRunningInTray", "launchAtLogin", "focusFilter", "overlay", "analytics"];
 
-/// Reduces a patch to the known keys with the right types (`sanitizeSettingsPatch` in `src/main/index.ts`).
+/// Reduces a patch to the known keys with the right types.
 pub fn sanitize_settings_patch(patch: &Value) -> Map<String, Value> {
     let mut out = Map::new();
     let Some(patch) = patch.as_object() else { return out };
@@ -271,7 +271,7 @@ fn is_empty_or_missing(dir: &Path) -> bool {
     }
 }
 
-/// `{ ...DEFAULT_SETTINGS, ...settings.json }`, as the Electron `SettingsStore` loads it, except that a known
+/// `{ ...DEFAULT_SETTINGS, ...settings.json }`, except that a known
 /// key with an unusable value falls back to its default. Unknown keys are kept for newer versions.
 pub fn load_settings(data: &Path) -> Map<String, Value> {
     let mut settings = default_settings();
@@ -291,7 +291,7 @@ pub fn load_settings(data: &Path) -> Map<String, Value> {
     settings
 }
 
-/// Same form as the Electron build: `JSON.stringify(settings, null, 2)`, written atomically.
+/// Same form as in 0.2.0: `JSON.stringify(settings, null, 2)`, written atomically.
 pub fn save_settings(data: &Path, settings: &Map<String, Value>) -> std::io::Result<()> {
     std::fs::create_dir_all(data)?;
     write_atomic(&data.join("settings.json"), &serde_json::to_string_pretty(settings)?)
@@ -433,7 +433,7 @@ mod tests {
         let reopened = MatchStore::open(tmp.path());
         assert_eq!(reopened.list()[0]["id"], "b");
         assert!(!store.remove("../settings"), "ids cannot leave the folder");
-        assert!(store.remove("never-existed"), "nothing to delete is not an error, as in Electron");
+        assert!(store.remove("never-existed"), "nothing to delete is not an error");
     }
 
     #[test]
@@ -445,7 +445,7 @@ mod tests {
         save_settings(&data, &s).unwrap();
         assert_eq!(load_settings(&data), s);
         let text = std::fs::read_to_string(data.join("settings.json")).unwrap();
-        assert!(text.starts_with("{\n  \"language\": \"en\",\n  \"autoRecord\": true,"), "same form as the Electron build: {text}");
+        assert!(text.starts_with("{\n  \"language\": \"en\",\n  \"autoRecord\": true,"), "same form as in 0.2.0: {text}");
     }
 
     #[test]

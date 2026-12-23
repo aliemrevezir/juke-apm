@@ -1,5 +1,4 @@
-//! How the app starts: hidden or with a window, and at login or not. Twin of `src/main/startup.ts` and
-//! `applyLoginItem` in `src/main/index.ts`.
+//! How the app starts: hidden or with a window, and at login or not.
 
 use std::path::Path;
 
@@ -56,8 +55,6 @@ fn is_packaged() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // ── same cases as src/main/startup.test.ts ──
 
     #[test]
     fn starts_with_a_window_without_the_flag() {

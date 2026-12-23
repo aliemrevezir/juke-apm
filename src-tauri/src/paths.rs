@@ -1,5 +1,5 @@
-//! Where user data lives. The Tauri build uses the Electron build's folder, so there is no data migration
-//! (docs/tauri-migration-plan.md, section 5.1).
+//! Where user data lives. The same folder as in the Electron versions (up to 0.2.0), so updating
+//! needs no migration.
 
 use std::path::PathBuf;
 

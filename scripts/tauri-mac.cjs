@@ -1,5 +1,5 @@
-// macOS package of the Tauri build: builds Juke APM.app, signs it (scripts/mac-sign.cjs) and puts it into
-// release/Juke-APM-mac-arm64.dmg. Run with: npm run tauri:package
+// macOS package: builds Juke APM.app, signs it (scripts/mac-sign.cjs) and puts it into
+// release/Juke-APM-mac-arm64.dmg. Run with: npm run package
 //
 // The dmg is made here and not by Tauri, because the app has to be signed before it goes in, and because
 // Tauri cannot write ULMO (LZMA) images, which are noticeably smaller. They open on macOS 10.15 and later.
@@ -20,7 +20,7 @@ const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit", cwd: root
 
 run("npx", ["tauri", "build", "--bundles", "app"]);
 const app = path.join(root, "src-tauri/target/release/bundle/macos/Juke APM.app");
-signApp(app, { hardened: true });
+signApp(app);
 
 fs.mkdirSync(release, { recursive: true });
 const dmg = path.join(release, MAC);

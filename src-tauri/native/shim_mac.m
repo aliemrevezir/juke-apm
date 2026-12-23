@@ -78,8 +78,8 @@ int32_t juke_game_window(double rect[4]) {
     return found;
 }
 
-// Launch at login through SMAppService, the mechanism of the Electron build, so an existing login item keeps
-// working. Returns 0 on success, 1 when the system is too old (before macOS 13), else -1 with a message.
+// Launch at login through SMAppService, as in the Electron versions (up to 0.2.0), so an existing login item
+// keeps working. Returns 0 on success, 1 when the system is too old (before macOS 13), else -1 with a message.
 int32_t juke_login_item(int32_t enabled, char *error, size_t error_len) {
     @autoreleasepool {
         // Looked up by name: @available needs a clang runtime function that the Rust release link does not have

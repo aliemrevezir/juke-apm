@@ -73,7 +73,7 @@ Each release ships a `SHA256SUMS.txt` so you can verify your download.
 
 > **The app is not notarized by Apple or signed for Windows yet.**
 > **Windows:** on the SmartScreen prompt click *More info › Run anyway*.
-> **macOS:** right-click the app › *Open*, then allow **Accessibility** once under System Settings › Privacy & Security so it can count key presses. From 0.2.0 on, the app is signed with the same certificate on every release, so this permission stays when you update.
+> **macOS:** try to open the app once, then click *Open Anyway* under *System Settings › Privacy & Security* (on macOS 14 and older, right-click the app › *Open* also works). Then allow **Accessibility** once under System Settings › Privacy & Security so it can count key presses. From 0.2.0 on, the app is signed with the same certificate on every release, so this permission stays when you update.
 > For the overlay, set the game to **Borderless** window mode.
 
 ### Updates

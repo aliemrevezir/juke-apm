@@ -39,7 +39,7 @@ if (require.main === module) {
   if (installer) fs.copyFileSync(installer, path.join(release, WINDOWS));
   const names = writeSums(release);
   if (names.length === 0) {
-    console.error("No release files. Build one first: npm run tauri:package or npm run tauri:package:win");
+    console.error("No release files. Build one first: npm run package or npm run package:win");
     process.exit(1);
   }
   for (const n of names) console.log(`${(fs.statSync(path.join(release, n)).size / 1e6).toFixed(1)} MB  release/${n}`);

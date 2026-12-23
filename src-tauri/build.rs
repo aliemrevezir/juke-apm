@@ -1,5 +1,5 @@
 // Compiles libuiohook (vendor/libuiohook, LGPL-3.0) statically with `cc`; Rust calls it over FFI.
-// Defines and linked frameworks match uiohook-napi's binding.gyp, which the Electron build uses.
+// Defines and linked frameworks match uiohook-napi's binding.gyp.
 fn main() {
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
     let v = "vendor/libuiohook";

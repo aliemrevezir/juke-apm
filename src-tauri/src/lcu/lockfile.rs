@@ -1,4 +1,4 @@
-//! The client's lockfile: `LeagueClient:<pid>:<port>:<password>:<protocol>`. Twin of `src/main/lcu/lockfile.ts`.
+//! The client's lockfile: `LeagueClient:<pid>:<port>:<password>:<protocol>`.
 
 use std::path::{Path, PathBuf};
 

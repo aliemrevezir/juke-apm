@@ -1,6 +1,5 @@
 //! In-game overlay: transparent, frameless, never takes the focus, lets clicks through to the game, stays above
-//! the game's full-screen window, in the top right corner of the display the game is on. Twin of
-//! `src/main/overlay/` (visibility.ts, window.ts, gameWindow.ts).
+//! the game's full-screen window, in the top right corner of the display the game is on.
 //!
 //! One thread decides (`Overlay::step`), several times a second and at once after `nudge`. Only the window calls
 //! themselves run on the main thread (`Screen`).
@@ -427,7 +426,7 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
-    // ── same cases as src/main/overlay/visibility.test.ts ──
+    // ── when it shows ──
 
     const ON: OverlayInputs = OverlayInputs { enabled: true, running: true, focus_known: true, focus_is_lol: true };
 
@@ -482,7 +481,7 @@ mod tests {
         assert_eq!(g.poll(HIDE_GRACE_MS * 2.0), None);
     }
 
-    // ── same cases as src/main/overlay/window.test.ts ──
+    // ── where it shows ──
 
     fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
         Rect { x, y, width, height }

@@ -1,4 +1,4 @@
-// Tepsi simgesi üretir (16x16 ve 32x32 template PNG) ve src/main/trayIcon.ts'e base64 gömer. Bağımlılık yok.
+// macOS tepsi simgesini (32x32 template PNG) src-tauri/icons/tray.png olarak üretir. Bağımlılık yok.
 const zlib = require('node:zlib');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -35,8 +35,5 @@ function png(size, draw) {
 // Üç çubuklu "APM" grafiği: x aralıkları ve yükseklikler (0..1, alt kenardan)
 const bars = [[0.08, 0.3, 0.45], [0.38, 0.6, 0.8], [0.68, 0.9, 0.6]];
 const draw = (u, v) => bars.some(([x0, x1, h]) => u >= x0 && u < x1 && v >= 1 - h - 0.06 && v < 0.94);
-const p16 = png(16, draw).toString('base64');
-const p32 = png(32, draw).toString('base64');
-const out = `// scripts/gen-tray-icon.cjs tarafından üretildi. Elle düzenleme.\nexport const TRAY_ICON_16 = '${p16}';\nexport const TRAY_ICON_32 = '${p32}';\n`;
-fs.writeFileSync(path.join(__dirname, '..', 'src', 'main', 'trayIcon.ts'), out);
-console.log('trayIcon.ts yazıldı', p16.length, p32.length);
+fs.writeFileSync(path.join(__dirname, '..', 'src-tauri', 'icons', 'tray.png'), png(32, draw));
+console.log('src-tauri/icons/tray.png yazıldı');

@@ -2,7 +2,7 @@
 //!
 //! - `parse_all_game_data`: twin of `src/shared/liveclient/parse.ts`, held equal by
 //!   `tests/fixtures/liveclient-parity.json`.
-//! - `Poller`: twin of the state machine in `src/main/liveclient/poller.ts`. It is pure (time and fetch
+//! - `Poller`: the state machine of a match. It is pure (time and fetch
 //!   results come in from outside), so the driver in `game.rs` owns the network and the clock.
 
 use serde_json::{json, Map, Value};

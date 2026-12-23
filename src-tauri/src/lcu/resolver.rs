@@ -1,4 +1,4 @@
-//! Retries that fill in missing results. Twin of `src/main/lcu/resolver.ts`, without timers: the driver in
+//! Retries that fill in missing results. Has no timers: the driver in
 //! `game.rs` asks for due entries and passes the time in.
 
 use std::collections::HashMap;

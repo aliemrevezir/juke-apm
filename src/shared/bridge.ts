@@ -1,9 +1,8 @@
 /**
  * The contract between the UI and the app backend, exposed to the renderer as `window.lolapm`.
  *
- * Today the Electron preload implements it over IPC and `src/renderer/mock.ts` implements it for the
- * browser-only dev mode. A Tauri implementation (invoke/listen) will implement the same interface, so views
- * and components never depend on which runtime they run in. See docs/tauri-migration-plan.md, section 4.4.
+ * `src/renderer/bridge/tauri.ts` implements it over Tauri's invoke/listen, and `src/renderer/mock.ts` for the
+ * browser-only dev mode, so views and components never depend on where they run.
  */
 import type { AppState, ClickCounts, HookStatus, MatchRecord, MatchSummary, Settings } from './types';
 import type { UpdateStatus } from './update';
@@ -23,7 +22,7 @@ export interface AppInfo {
   version: string;
   logPath: string;
   userData: string;
-  /** What the app runs on: "Electron 45.2.2", or "Tauri 2.13.1 · WebView 620.1" */
+  /** What the app runs on: "Tauri 2.13.1 · WebView 620.1" */
   runtime: string;
   platform: string;
   /** Overlay toggle shortcut; registered=false means another app already holds it */
@@ -74,8 +73,7 @@ export interface LolApmApi {
 }
 
 /**
- * Event names pushed from the backend to the renderer. They stay the same in every runtime (Electron IPC
- * channels today, Tauri event names later).
+ * Event names pushed from the backend to the renderer.
  */
 export const BRIDGE_EVENTS = [
   'state:update',

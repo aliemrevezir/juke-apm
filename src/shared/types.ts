@@ -1,6 +1,6 @@
 import type { Lang } from './i18n';
 
-/** Paylaşılan tipler: main, preload ve renderer aynı sözlüğü kullanır. */
+/** Paylaşılan tipler: arayüz ve Rust çekirdeği aynı sözlüğü kullanır. */
 
 export type InputKind = 'key' | 'mouse';
 

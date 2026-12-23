@@ -1,5 +1,5 @@
-//! The system-wide shortcut that turns the overlay on and off, also while the game is in front. Twin of
-//! `src/main/overlay/hotkey.ts`. When another application holds it, the app runs on without it and Settings
+//! The system-wide shortcut that turns the overlay on and off, also while the game is in front.
+//! When another application holds it, the app runs on without it and Settings
 //! says so.
 
 use std::sync::Mutex;
@@ -89,8 +89,6 @@ mod tests {
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::sync::Arc;
-
-    // ── same cases as src/main/overlay/hotkey.test.ts ──
 
     type Handlers = Mutex<HashMap<String, Box<dyn Fn() + Send + Sync>>>;
 

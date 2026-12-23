@@ -1,5 +1,5 @@
-//! Global key/mouse capture: libuiohook (C, linked statically) over FFI. Same contract as
-//! `src/main/input/hook.ts`: keydown / keyup / mousedown with libuiohook's own key codes, which are the
+//! Global key/mouse capture: libuiohook (C, linked statically) over FFI. Reports
+//! keydown / keyup / mousedown with libuiohook's own key codes, which are the
 //! numbers in `src/shared/keycodes.json`. Events go straight into the Rust core, never over IPC.
 //!
 //! Threads: `hook_run()` runs its own CFRunLoop (macOS) / GetMessage loop (Windows) on a thread of its own;

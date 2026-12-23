@@ -1,5 +1,5 @@
-//! Looks for a new version: reads the latest GitHub release and reports it. Twin of `src/main/update.ts` and
-//! `src/shared/update.ts`. Downloads and installs nothing; the user opens the download in the browser.
+//! Looks for a new version: reads the latest GitHub release and reports it. The comparing is
+//! a twin of `src/shared/update.ts`. Downloads and installs nothing; the user opens the download in the browser.
 
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -395,7 +395,7 @@ mod tests {
         assert!(n.ends_with('…'));
     }
 
-    // ── same cases as src/main/update.test.ts ──
+    // ── asking for the release ──
 
     fn rel(tag: &str) -> Value {
         let mut r = release();

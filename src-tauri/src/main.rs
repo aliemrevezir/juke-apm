@@ -1,5 +1,5 @@
-//! Juke APM, Tauri shell. Built next to the Electron app, which stays the shipping build until the cut-over
-//! (docs/tauri-migration-plan.md). Has every feature of the Electron app since phase 6.
+//! Juke APM: windows, tray, commands and the start and end of the app. Up to 0.2.0 it was an Electron app; notes
+//! such as "as in 0.2" mark what existing users and their data rely on.
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 mod analytics;

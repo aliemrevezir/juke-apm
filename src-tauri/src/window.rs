@@ -1,4 +1,4 @@
-//! Main window, matching `createWindow()` in `src/main/index.ts`.
+//! Main window.
 
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -55,7 +55,7 @@ fn create_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
     let handle = app.clone();
     win.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
-            // Like Electron: with "keep running in tray" on, closing only hides the window.
+            // With "keep running in tray" on, closing only hides the window.
             // The tray, the Dock icon or a second launch brings it back.
             let keep = handle.try_state::<std::sync::Arc<Core>>().map(|c| c.settings());
             if keep.and_then(|s| s.get("keepRunningInTray").and_then(|v| v.as_bool())).unwrap_or(true) {

@@ -1,5 +1,5 @@
-//! "LoL APM" became "Juke APM": copies the old data folder (`lol-apm-cpc`) into the new one, once. Twin of
-//! `src/main/migrate.ts`. Never overwrites a file, never touches the old folder, and never stops the start.
+//! "LoL APM" became "Juke APM": copies the old data folder (`lol-apm-cpc`) into the new one, once.
+//! Never overwrites a file, never touches the old folder, and never stops the start.
 
 use std::path::Path;
 
@@ -47,8 +47,6 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::PathBuf;
-
-    // ── same cases as src/main/migrate.test.ts ──
 
     fn setup() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let tmp = tempfile::tempdir().unwrap();

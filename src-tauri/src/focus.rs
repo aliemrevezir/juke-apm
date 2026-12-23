@@ -1,5 +1,5 @@
-//! Which application is in front, once a second. Twin of `src/main/input/focus.ts`, but through the system
-//! APIs (native/shim_mac.m, native/shim.c) instead of parsing `lsappinfo` or PowerShell output.
+//! Which application is in front, once a second. Asks the system APIs
+//! (native/shim_mac.m, native/shim.c).
 //!
 //! Fail open: when the front application cannot be read, `known` is false and nothing is filtered. A wrong
 //! "the game is not in front" would silently drop the input of a whole match.

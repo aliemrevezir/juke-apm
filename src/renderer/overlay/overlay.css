@@ -56,9 +56,13 @@ body,
 .ov-record .ov-num {
   color: var(--apm);
 }
+/* The average shares the APM baseline and the difference sits right above it. Side by side they
+   do not fit next to a three-digit APM, and "avg" and its number wrapped onto separate lines. */
 .ov-side {
+  position: relative;
   font-size: 12px;
   color: var(--text-2);
+  white-space: nowrap;
 }
 .ov-delta {
   font-weight: 600;
@@ -68,8 +72,10 @@ body,
   font-weight: 500;
   font-size: 12px;
 }
-.ov-base {
-  margin-left: 6px;
+.ov-delta:not(:last-child) {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
 }
 .ov-row {
   margin-top: 6px;

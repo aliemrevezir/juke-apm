@@ -245,7 +245,7 @@ const api: LolApmApi = {
   },
   restartHook: async () => ({ state: 'running', eventsSeen: true }),
   openPermissionSettings: async () => undefined,
-  appInfo: async () => ({ version: '0.1.0-mock', logPath: '/mock/juke-apm.log', userData: '/mock/userData', electron: 'tarayıcı', platform: navigator.platform, overlayHotkey: { label: '⌃⇧O', registered: true } }),
+  appInfo: async () => ({ version: '0.1.0-mock', logPath: '/mock/juke-apm.log', userData: '/mock/userData', runtime: 'mock', platform: navigator.platform, overlayHotkey: { label: '⌃⇧O', registered: true } }),
   openLog: async () => undefined,
   // ?update: güncelleme bandını göstermek için sahte yeni sürüm
   getUpdateStatus: async () => mockUpdate,

@@ -159,7 +159,7 @@ export function SettingsView({ state }: { state: AppState | null }) {
 
       <h2>{t('settings.about')}</h2>
       <div className="card">
-        <Row title={`Juke APM ${info?.version ?? ''} · ${t('brand.beta')}`} desc={t('settings.aboutDesc', { electron: info?.electron ?? '', platform: info?.platform ?? '' })}>
+        <Row title={`Juke APM ${info?.version ?? ''} · ${t('brand.beta')}`} desc={t('settings.aboutDesc', { runtime: info?.runtime ?? '', platform: info?.platform ?? '' })}>
           <div className="row">
             <button className="btn sm" onClick={() => void window.lolapm.openMatchesFolder()}>
               {t('settings.dataFolder')}

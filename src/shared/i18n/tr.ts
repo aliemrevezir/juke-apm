@@ -38,6 +38,7 @@ export const tr: Record<MessageKey, string> = {
   'status.rec.none': 'yok',
 
   'live.sub': 'Klavye ve fare aksiyonları gerçek zamanlı sayılıyor. Maç algılanınca kayıt kendiliğinden başlar.',
+  'live.subIdle': 'Maç algılanınca ya da manuel oturum başlatınca sayım kendiliğinden başlar. Sayıları her zaman canlı görmek için Ayarlar\'dan "Maç dışında da dinle"yi aç.',
   'live.inMatch': 'Maçta',
   'live.noMatch': 'Maç algılanmadı',
   'live.recording': 'Kayıt sürüyor ({source})',
@@ -216,7 +217,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.macPerms': 'macOS izinleri',
   'settings.macPermsDesc': "Sistem Ayarları › Gizlilik ve Güvenlik › Giriş İzleme (ve gerekirse Erişilebilirlik) listesinde Juke APM açık olmalı. Geliştirme modunda uygulama 'Electron' adıyla görünür.",
   'settings.about': 'Hakkında',
-  'settings.aboutDesc': 'League of Legends ile çalışır. Riot Games ile bağlantılı değildir, onaylanmamıştır. · Electron {electron} · {platform}',
+  'settings.aboutDesc': 'League of Legends ile çalışır. Riot Games ile bağlantılı değildir, onaylanmamıştır. · {runtime} · {platform}',
   'settings.updates': 'Güncellemeler',
   'settings.checkUpdates': 'Şimdi denetle',
   'update.idle': 'Juke APM günde birkaç kez yeni sürüm olup olmadığına kendisi bakar.',
@@ -234,7 +235,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.dataFolder': 'Veri klasörü',
   'settings.logFile': 'Günlük dosyası',
 
-  'hookState.stopped': 'Durdu.',
+  'hookState.stopped': 'Maç ya da manuel oturum başlayana kadar kapalı.',
   'hookState.noPermission': 'İzin bekleniyor.',
   'hookState.error': 'Hata.',
   'hook.noEvents': 'Henüz hiç tuş veya tık olayı gelmedi.',

@@ -44,6 +44,35 @@ pub enum Out {
     /// Toast text is translated in the renderer (`src/renderer/bridge/tauri.ts`), so the strings keep one
     /// source in `src/shared/i18n`. A param of the form `{ "key": "..." }` is itself translated.
     Toast { kind: &'static str, key: &'static str, params: Value },
+    /// Usage statistics. Never account names or key data.
+    Track { event: &'static str, props: Value },
+}
+
+fn track_started(source: Source, game: Option<&Value>) -> Out {
+    let field = |key: &str| game.map(|g| g[key].clone()).unwrap_or_default();
+    Out::Track {
+        event: "match_started",
+        props: json!({ "source": source.as_str(), "game_mode": field("gameMode"), "champion": field("champion") }),
+    }
+}
+
+fn track_saved(s: &Value) -> Out {
+    Out::Track {
+        event: "match_ended",
+        props: json!({
+            "saved": true,
+            "source": s["source"],
+            "duration_sec": s["durationSec"],
+            "game_mode": s["gameMode"],
+            "champion": s["champion"],
+            "result": s["result"],
+            "apm_avg": s["apmAvg"],
+            "apm_peak_60": s["apmPeak60"],
+            "eapm_avg": s["eapmAvg"],
+            "cps_avg": s["cpsAvg"],
+            "cps_peak_1": s["cpsPeak1"]
+        }),
+    }
 }
 
 /// Everything the input path touches.
@@ -279,7 +308,7 @@ impl Core {
             previous = live.take_finished("api-down", now, Some(pending.ended_at));
         }
         live.last_game = Some(info.clone());
-        let mut began = false;
+        let mut began = None;
         match &mut live.active {
             Some(active) => {
                 if active.game_at_start.is_none() {
@@ -287,16 +316,16 @@ impl Core {
                 }
             }
             None if auto_record => {
+                began = Some(track_started(Source::Auto, Some(&info)));
                 live.begin(Source::Auto, Some(info), count_modifiers, now);
-                began = true;
             }
             None => {}
         }
         drop(live);
         let mut outs = previous.map(|f| self.write(f)).unwrap_or_default();
-        if began {
+        if let Some(track) = began {
             log("session: started auto");
-            outs.push(Out::SessionChanged);
+            outs.extend([Out::SessionChanged, track]);
         }
         outs
     }
@@ -345,10 +374,11 @@ impl Core {
         if live.active.is_some() {
             return (false, vec![]);
         }
+        let track = track_started(Source::Manual, game.as_ref());
         live.begin(Source::Manual, game, count_modifiers, now);
         drop(live);
         log("session: started manual");
-        (true, vec![Out::SessionChanged])
+        (true, vec![Out::SessionChanged, track])
     }
 
     pub fn stop_manual(&self, now: f64) -> (bool, Vec<Out>) {
@@ -395,9 +425,11 @@ impl Core {
         if f.result.duration_sec < min {
             self.drop_autosave();
             log(format!("session: too short, discarded source={source} reason={reason} durationSec={} min={min}", f.result.duration_sec));
+            let sec = num(js_round(f.result.duration_sec));
             return vec![
                 Out::SessionChanged,
-                Out::Toast { kind: "info", key: "toast.discarded", params: json!({ "n": num(js_round(f.result.duration_sec)) }) },
+                Out::Toast { kind: "info", key: "toast.discarded", params: json!({ "n": sec }) },
+                Out::Track { event: "match_ended", props: json!({ "saved": false, "reason": "too-short", "duration_sec": sec }) },
             ];
         }
         let rec = to_match_record(&f.result, f.source, f.game.as_ref(), &self.app_version, f.game_time_at_start);
@@ -413,6 +445,7 @@ impl Core {
                     Out::SessionChanged,
                     Out::Toast { kind: "ok", key: "toast.matchSaved", params: json!({ "name": name, "apm": summary["apmAvg"] }) },
                     Out::MatchesChanged,
+                    track_saved(&summary),
                 ];
                 if summary["result"].is_null() && champion.is_some() {
                     outs.push(Out::ResultMissing { id });
@@ -601,6 +634,33 @@ mod tests {
         core.focus_changed(FocusState::unknown());
         core.update_settings(&json!({ "overlay": false })).unwrap();
         assert!(!core.overlay_inputs().should_show());
+    }
+
+    #[test]
+    fn usage_statistics_have_the_electron_properties_and_nothing_personal() {
+        let (_tmp, core) = core_with(json!({ "minSessionSec": 60 }));
+        let tracked = |outs: Vec<Out>| -> Vec<(&'static str, Value)> {
+            outs.into_iter().filter_map(|o| if let Out::Track { event, props } = o { Some((event, props)) } else { None }).collect()
+        };
+        let game = info(json!({ "riotId": "Someone#EUW" }));
+        let started = tracked(core.game_started(game.clone(), T0));
+        assert_eq!(started, [("match_started", json!({ "source": "auto", "game_mode": "CLASSIC", "champion": "Ahri" }))]);
+        core.key_down(Q, T0 + 100.0);
+        let ended = tracked(core.game_ended(Some(game), EndReason::Event, T0 + 90_000.0, T0 + 90_000.0));
+        assert_eq!(ended.len(), 1);
+        let (event, props) = &ended[0];
+        assert_eq!(*event, "match_ended");
+        let keys: Vec<&str> = props.as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            ["saved", "source", "duration_sec", "game_mode", "champion", "result", "apm_avg", "apm_peak_60", "eapm_avg", "cps_avg", "cps_peak_1"]
+        );
+        assert_eq!(props["duration_sec"], 90);
+        assert!(!props.to_string().contains("Someone"));
+
+        assert_eq!(tracked(core.start_manual(T0).1), [("match_started", json!({ "source": "manual", "game_mode": null, "champion": null }))]);
+        let short = tracked(core.stop_manual(T0 + 30_400.0).1);
+        assert_eq!(short, [("match_ended", json!({ "saved": false, "reason": "too-short", "duration_sec": 30 }))]);
     }
 
     // ── same cases as src/main/session/manager.test.ts ──

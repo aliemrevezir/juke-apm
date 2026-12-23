@@ -1,6 +1,6 @@
 {
   "name": "juke-apm",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Free APM, EAPM and CPS (clicks per second) tracker with an in-game overlay",
   "author": "Ali Emre Vezir",
@@ -23,6 +23,10 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build --no-bundle",
+    "tauri:package": "node scripts/tauri-mac.cjs",
+    "tauri:package:win": "tauri build --bundles nsis && node scripts/release-assets.cjs",
+    "tauri:checksums": "node scripts/release-assets.cjs",
+    "tauri:doctor": "cargo run --manifest-path src-tauri/Cargo.toml -- --doctor",
     "preview": "electron-vite preview -c config/electron.vite.config.ts",
     "start": "electron-vite preview -c config/electron.vite.config.ts",
     "typecheck": "tsc --noEmit -p config/tsconfig.node.json && tsc --noEmit -p config/tsconfig.web.json",

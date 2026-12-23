@@ -1,6 +1,6 @@
 [package]
 name = "juke-apm"
-version = "0.2.0"
+version = "0.3.0"
 description = "Juke APM, Tauri shell (migration in progress, see docs/tauri-migration-plan.md)"
 authors = ["Ali Emre Vezir"]
 license = "MIT"
@@ -16,15 +16,17 @@ cc = "1"
 # Pinned: tauri-nspanel swaps the class of the window Tauri creates. Upgrade them together, and only with the
 # overlay checks of docs/tauri-migration-plan.md (section 6). tao and wry are held by Cargo.lock.
 tauri = { version = "=2.13.1", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "=2.4.1"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 dirs = "6"
-# Local HTTPS requests to the game and its client only (src/http.rs)
+# The game and its client on this computer (src/http.rs), GitHub and PostHog (src/online.rs)
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = "=2.1.1"

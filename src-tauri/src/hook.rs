@@ -132,13 +132,7 @@ fn start_locked() -> Value {
         return status();
     }
     if !trusted() {
-        // Open the system dialog once: macOS adds the app to the Accessibility list, the user only flips
-        // the switch (same as isTrustedAccessibilityClient(true) in the Electron build).
-        #[cfg(target_os = "macos")]
-        if !PROMPTED.swap(true, Ordering::SeqCst) {
-            log("hook: no Accessibility permission, opening the system dialog once");
-            unsafe { juke_ax_prompt() };
-        }
+        prompt_once();
         set_status(Status::NoPermission);
         return status();
     }
@@ -168,10 +162,44 @@ fn start_locked() -> Value {
     status()
 }
 
-/// Stops passing events on. The native hook stays up, see the module comment.
+/// Stops passing events on. The native hook stays up, see the module comment. A missing permission is reported
+/// here too: otherwise someone who listens only during matches would first hear of it when a match starts.
 pub fn stop() {
     let _control = CONTROL.lock().unwrap();
     pause_locked();
+    if refresh_idle_status(trusted(), NATIVE_SEEN.load(Ordering::SeqCst)) == Some(Status::NoPermission) {
+        prompt_once();
+    }
+}
+
+fn refresh_idle_status(trusted: bool, seen: bool) -> Option<Status> {
+    // A statement of its own: `set_status` takes the same lock
+    let current = STATUS.lock().unwrap().clone();
+    let next = idle_status(&current, trusted, seen);
+    if let Some(status) = &next {
+        set_status(status.clone());
+    }
+    next
+}
+
+/// The status to change to while nothing is listening, if any. `seen`: input arrived, so the permission works,
+/// whatever the system says.
+fn idle_status(current: &Status, trusted: bool, seen: bool) -> Option<Status> {
+    match (current, trusted || seen) {
+        (Status::NoPermission, true) => Some(Status::Stopped),
+        (Status::Stopped, false) => Some(Status::NoPermission),
+        _ => None,
+    }
+}
+
+/// Opens the system dialog once: macOS adds the app to the Accessibility list, the user only flips the switch
+/// (same as isTrustedAccessibilityClient(true) in the Electron build).
+fn prompt_once() {
+    #[cfg(target_os = "macos")]
+    if !PROMPTED.swap(true, Ordering::SeqCst) {
+        log("hook: no Accessibility permission, opening the system dialog once");
+        unsafe { juke_ax_prompt() };
+    }
 }
 
 fn pause_locked() {
@@ -259,4 +287,36 @@ pub unsafe extern "C" fn juke_on_log(level: u32, msg: *const c_char) {
     }
     let text = CStr::from_ptr(msg).to_string_lossy();
     log(format!("libuiohook[{level}]: {}", text.trim_end()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_idle_status_changes_and_changes_back() {
+        // On a thread of its own, so that a deadlock fails the test instead of hanging it
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            set_status(Status::Stopped);
+            let missing = (refresh_idle_status(false, false), status()["state"].clone());
+            let granted = (refresh_idle_status(true, false), status()["state"].clone());
+            tx.send((missing, granted)).unwrap();
+        });
+        let (missing, granted) = rx.recv_timeout(Duration::from_secs(5)).expect("deadlock");
+        assert_eq!(missing, (Some(Status::NoPermission), json!("no-permission")));
+        assert_eq!(granted, (Some(Status::Stopped), json!("stopped")));
+    }
+
+    #[test]
+    fn a_missing_permission_shows_while_nothing_is_listening() {
+        let running = Status::Running { events_seen: true };
+        assert_eq!(idle_status(&Status::Stopped, false, false), Some(Status::NoPermission));
+        assert_eq!(idle_status(&Status::NoPermission, true, false), Some(Status::Stopped), "granted since");
+        assert_eq!(idle_status(&Status::NoPermission, false, true), Some(Status::Stopped), "input arrived");
+        assert_eq!(idle_status(&Status::Stopped, true, false), None);
+        assert_eq!(idle_status(&Status::NoPermission, false, false), None);
+        assert_eq!(idle_status(&Status::Error("x".into()), true, false), None);
+        assert_eq!(idle_status(&running, true, true), None);
+    }
 }

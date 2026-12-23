@@ -20,6 +20,12 @@
     "allow-hook-restart",
     "allow-hook-open-permission-settings",
     "allow-app-info",
-    "allow-app-open-log"
+    "allow-app-open-log",
+    "allow-matches-save-share-card",
+    "allow-save-csv",
+    "allow-update-get",
+    "allow-update-check",
+    "allow-update-download",
+    "allow-update-open-notes"
   ]
 }

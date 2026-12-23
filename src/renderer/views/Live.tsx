@@ -18,7 +18,7 @@ export function LiveView({ state }: { state: AppState | null }) {
   return (
     <div>
       <h1>{t('nav.live')}</h1>
-      <p className="sub">{t('live.sub')}</p>
+      <p className="sub">{t(state.hook.state === 'stopped' ? 'live.subIdle' : 'live.sub')}</p>
 
       <PermissionBanner hook={state.hook} />
 

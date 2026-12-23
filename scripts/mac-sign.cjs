@@ -1,22 +1,22 @@
-// electron-builder afterSign hook (macOS): electron-builder'ın ad-hoc imzaladığı .app'i
-// kalıcı, kendinden imzalı "Juke APM Code Signing" sertifikasıyla yeniden imzalar.
+// macOS: signs an .app with the permanent, self-signed "Juke APM Code Signing" certificate.
+// Used by the Tauri packaging (scripts/tauri-mac.cjs) and as electron-builder's afterSign hook.
 //
-// Neden: ad-hoc imzada macOS izinleri (Erişilebilirlik / Giriş İzleme) imzanın hash'ine
-// bağlanır ve her derlemede sıfırlanır. Sabit sertifikayla tanım
-// `identifier "dev.aliemrevezir.juke-apm" and certificate leaf = H"…"` olur, izin kalır.
+// Why: with an ad-hoc signature macOS ties its permissions (Accessibility / Input Monitoring) to the hash of
+// the signature, so they reset with every build. With a fixed certificate the requirement is
+// `identifier "dev.aliemrevezir.juke-apm" and certificate leaf = H"…"`, and the permission stays.
 //
-// Neden `mac.identity` değil: electron-builder kimliği `security find-identity -v` ile arar;
-// güvenilir olarak işaretlenmemiş kendinden imzalı sertifika o listede çıkmaz.
+// Why not the signing of electron-builder or Tauri: both look for identities that macOS trusts, and a
+// self-signed certificate that is not marked as trusted is not on that list.
 //
-// Sertifika yoksa (başka makine, CI) ad-hoc imza korunur ve uyarı yazılır: derleme bozulmaz.
-// Sertifikayı kurmak için: bash scripts/setup-signing.sh
-// Kimlik adı JUKE_SIGN_IDENTITY ile değiştirilebilir; JUKE_SIGN_IDENTITY=- ad-hoc bırakır.
+// Without the certificate (another computer, CI) the ad-hoc signature stays and a warning is printed.
+// To create it: bash scripts/setup-signing.sh
+// JUKE_SIGN_IDENTITY changes the name of the identity; JUKE_SIGN_IDENTITY=- keeps the ad-hoc signature.
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 
 const NAME = process.env.JUKE_SIGN_IDENTITY || "Juke APM Code Signing";
 
-/** Anahtar zincirlerinde adı tam eşleşen kod imzalama kimliğinin SHA-1'i (güvenilmese de) */
+/** SHA-1 of the code-signing identity with exactly this name, trusted or not */
 function findIdentity(name) {
   let out;
   try {
@@ -31,24 +31,36 @@ function findIdentity(name) {
   return null;
 }
 
-exports.default = async function macSign(context) {
-  if (context.electronPlatformName !== "darwin") return;
-  const app = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
+/**
+ * Signs and verifies the app. False: it stays ad-hoc signed.
+ * hardened: macOS then refuses libraries injected from outside (DYLD_INSERT_LIBRARIES), which would otherwise
+ * inherit the app's Accessibility permission. Not for Electron: its frameworks would need entitlements.
+ */
+function signApp(app, { hardened = false } = {}) {
   if (NAME === "-") {
-    console.log("  • mac-sign: JUKE_SIGN_IDENTITY=- → ad-hoc imza korunuyor");
-    return;
+    console.log("  • mac-sign: JUKE_SIGN_IDENTITY=-, the ad-hoc signature stays");
+    return false;
   }
   const sha1 = findIdentity(NAME);
   if (!sha1) {
     console.warn(
-      `  ⚠ mac-sign: "${NAME}" sertifikası bulunamadı, paket AD-HOC imzalı kaldı.\n` +
-        "    Bu sürümde macOS izinleri sıfırlanır. Kurmak için: bash scripts/setup-signing.sh"
+      `  ⚠ mac-sign: no "${NAME}" certificate, the app stays AD-HOC signed.\n` +
+        "    macOS permissions reset with this build. To create it: bash scripts/setup-signing.sh"
     );
-    return;
+    return false;
   }
-  // --deep: Electron Framework ve Helper uygulamaları da aynı kimlikle imzalanır
-  execFileSync("/usr/bin/codesign", ["--force", "--deep", "--sign", sha1, app], { stdio: "inherit" });
+  // --deep: also signs Electron's frameworks and helper apps
+  execFileSync("/usr/bin/codesign", ["--force", "--deep", ...(hardened ? ["--options", "runtime"] : []), "--sign", sha1, app], { stdio: "inherit" });
   execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", app], { stdio: "inherit" });
   const req = execFileSync("/usr/bin/codesign", ["-d", "-r-", app], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  console.log(`  • mac-sign: "${NAME}" ile imzalandı → ${req.trim().split("\n").pop()}`);
+  console.log(`  • mac-sign: signed with "${NAME}" → ${req.trim().split("\n").pop()}`);
+  return true;
+}
+
+exports.signApp = signApp;
+
+/** electron-builder afterSign hook */
+exports.default = async function macSign(context) {
+  if (context.electronPlatformName !== "darwin") return;
+  signApp(path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`));
 };

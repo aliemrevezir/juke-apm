@@ -39,6 +39,7 @@ export const en = {
   'status.rec.none': 'none',
 
   'live.sub': 'Keyboard and mouse actions are counted in real time. Recording starts on its own when a match is detected.',
+  'live.subIdle': 'Counting starts on its own when a match is detected, or when you start a manual session. To see live numbers at any time, turn on "Listen outside matches too" in Settings.',
   'live.inMatch': 'In a match',
   'live.noMatch': 'No match detected',
   'live.recording': 'Recording ({source})',
@@ -217,7 +218,7 @@ export const en = {
   'settings.macPerms': 'macOS permissions',
   'settings.macPermsDesc': "Juke APM must be turned on under System Settings › Privacy & Security › Input Monitoring (and Accessibility if needed). In development mode the app shows up as 'Electron'.",
   'settings.about': 'About',
-  'settings.aboutDesc': 'Works with League of Legends. Not affiliated with or endorsed by Riot Games. · Electron {electron} · {platform}',
+  'settings.aboutDesc': 'Works with League of Legends. Not affiliated with or endorsed by Riot Games. · {runtime} · {platform}',
   'settings.updates': 'Updates',
   'settings.checkUpdates': 'Check now',
   'update.idle': 'Juke APM checks for new versions on its own a few times a day.',
@@ -235,7 +236,7 @@ export const en = {
   'settings.dataFolder': 'Data folder',
   'settings.logFile': 'Log file',
 
-  'hookState.stopped': 'Stopped.',
+  'hookState.stopped': 'Off until a match or a manual session starts.',
   'hookState.noPermission': 'Waiting for permission.',
   'hookState.error': 'Error.',
   'hook.noEvents': 'No key or click events yet.',

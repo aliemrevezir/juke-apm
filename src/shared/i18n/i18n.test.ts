@@ -35,9 +35,9 @@ describe('i18n', () => {
   });
 
   it('fills placeholders and follows the active language', () => {
-    expect(t('history.sub', { n: 6 })).toBe('6 records. Click a row to open the match.');
+    expect(t('history.sub', { n: 6 })).toBe('6 records');
     setLang('tr');
-    expect(t('history.sub', { n: 6 })).toBe('6 kayıt. Satıra tıklayınca maç detayı açılır.');
+    expect(t('history.sub', { n: 6 })).toBe('6 kayıt');
     expect(locale()).toBe('tr-TR');
   });
 

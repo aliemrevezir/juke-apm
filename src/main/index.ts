@@ -51,7 +51,7 @@ function createWindow(): BrowserWindow {
     minWidth: 820,
     minHeight: 560,
     title: 'Juke APM',
-    backgroundColor: '#0b0e14',
+    backgroundColor: '#18181a',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 14 },
     show: false,

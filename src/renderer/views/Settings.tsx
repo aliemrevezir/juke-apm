@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { updateStatusText, useUpdateStatus } from '../components/Update';
 import type { AppState, HookStatus, Settings } from '@shared/types';
 import { LANGS, isLang, t } from '@shared/i18n';
-import { Switch } from '../components/ui';
+import { Page, Section, Switch } from '../components/ui';
 import type { AppInfo } from '@shared/bridge';
 
 /** Dinleyici durumunun seçili dildeki açıklaması */
@@ -22,12 +22,14 @@ export function PermissionBanner({ hook }: { hook: HookStatus }) {
           <b>{t('hook.noEvents')}</b>
           {t('hook.noEventsHint')}
         </p>
-        <button className="btn sm" onClick={() => void window.lolapm.openPermissionSettings('input')}>
-          {t('btn.inputMonitoringSetting')}
-        </button>
-        <button className="btn sm" onClick={() => void window.lolapm.restartHook()}>
-          {t('btn.restartListener')}
-        </button>
+        <div className="buttons">
+          <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('input')}>
+            {t('btn.inputMonitoringSetting')}
+          </button>
+          <button className="btn" onClick={() => void window.lolapm.restartHook()}>
+            {t('btn.restartListener')}
+          </button>
+        </div>
       </div>
     );
   }
@@ -37,15 +39,17 @@ export function PermissionBanner({ hook }: { hook: HookStatus }) {
         <b>{hook.state === 'error' ? t('hook.errorTitle') : t('hook.permissionTitle')}</b>
         {hookMessage(hook)}
       </p>
-      <button className="btn sm" onClick={() => void window.lolapm.openPermissionSettings('input')}>
-        {t('btn.inputMonitoringSetting')}
-      </button>
-      <button className="btn sm" onClick={() => void window.lolapm.openPermissionSettings('accessibility')}>
-        {t('btn.accessibilitySetting')}
-      </button>
-      <button className="btn sm primary" onClick={() => void window.lolapm.restartHook()}>
-        {t('btn.restartListener')}
-      </button>
+      <div className="buttons">
+        <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('input')}>
+          {t('btn.inputMonitoringSetting')}
+        </button>
+        <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('accessibility')}>
+          {t('btn.accessibilitySetting')}
+        </button>
+        <button className="btn primary" onClick={() => void window.lolapm.restartHook()}>
+          {t('btn.restartListener')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -82,110 +86,107 @@ export function SettingsView({ state }: { state: AppState | null }) {
     void window.lolapm.appInfo().then(setInfo);
     return window.lolapm.onSettingsChanged(setS);
   }, []);
-  if (!s) return <div className="empty">{t('common.loading')}</div>;
+  if (!s) return <Page title={t('nav.settings')}>{null}</Page>;
   const set = (patch: Partial<Settings>) => void window.lolapm.updateSettings(patch).then(setS);
+  const toggle = (key: 'autoRecord' | 'listenAlways' | 'countModifiers' | 'keepRunningInTray' | 'focusFilter' | 'overlay' | 'analytics' | 'launchAtLogin', title: string, desc: string) => (
+    <Row title={title} desc={desc}>
+      <Switch label={title} on={s[key]} onChange={(v) => set({ [key]: v })} />
+    </Row>
+  );
 
   return (
-    <div>
-      <h1>{t('nav.settings')}</h1>
-      <p className="sub">{t('settings.sub')}</p>
+    <Page title={t('nav.settings')}>
       {state && <PermissionBanner hook={state.hook} />}
 
-      <div className="card">
-        <Row title={t('settings.language')} desc={t('settings.languageDesc')}>
-          <select
-            value={s.language}
-            aria-label={t('settings.language')}
-            onChange={(e) => {
-              if (isLang(e.target.value)) set({ language: e.target.value });
-            }}
-          >
-            {LANGS.map((l) => (
-              <option key={l} value={l}>
-                {t(l === 'en' ? 'lang.en' : 'lang.tr')}
-              </option>
-            ))}
-          </select>
-        </Row>
-        <Row title={t('settings.autoRecord')} desc={t('settings.autoRecordDesc')}>
-          <Switch on={s.autoRecord} onChange={(v) => set({ autoRecord: v })} />
-        </Row>
-        <Row title={t('settings.listenAlways')} desc={t('settings.listenAlwaysDesc')}>
-          <Switch on={s.listenAlways} onChange={(v) => set({ listenAlways: v })} />
-        </Row>
-        <Row title={t('settings.countModifiers')} desc={t('settings.countModifiersDesc')}>
-          <Switch on={s.countModifiers} onChange={(v) => set({ countModifiers: v })} />
-        </Row>
-        <Row title={t('settings.tray')} desc={t('settings.trayDesc')}>
-          <Switch on={s.keepRunningInTray} onChange={(v) => set({ keepRunningInTray: v })} />
-        </Row>
-        <Row title={t('settings.focusFilter')} desc={t('settings.focusFilterDesc')}>
-          <Switch on={s.focusFilter} onChange={(v) => set({ focusFilter: v })} />
-        </Row>
-        <Row title={t('settings.overlay')} desc={t('settings.overlayDesc', { hotkey: overlayHotkeyNote(info) })}>
-          <Switch on={s.overlay} onChange={(v) => set({ overlay: v })} />
-        </Row>
-        <Row title={t('settings.analytics')} desc={t('settings.analyticsDesc')}>
-          <Switch on={s.analytics} onChange={(v) => set({ analytics: v })} />
-        </Row>
-        <Row title={t('settings.launchAtLogin')} desc={isMac ? t('settings.launchAtLoginMac') : t('settings.launchAtLoginOther')}>
-          <Switch on={s.launchAtLogin} onChange={(v) => set({ launchAtLogin: v })} />
-        </Row>
-        <Row title={t('settings.minSession')} desc={t('settings.minSessionDesc')}>
-          <input type="number" min={0} step={10} value={s.minSessionSec} onChange={(e) => set({ minSessionSec: Math.max(0, Number(e.target.value) || 0) })} />
-        </Row>
-      </div>
+      <Section title={t('settings.general')}>
+        <div className="group">
+          <Row title={t('settings.language')} desc={t('settings.languageDesc')}>
+            <select
+              value={s.language}
+              aria-label={t('settings.language')}
+              onChange={(e) => {
+                if (isLang(e.target.value)) set({ language: e.target.value });
+              }}
+            >
+              {LANGS.map((l) => (
+                <option key={l} value={l}>
+                  {t(l === 'en' ? 'lang.en' : 'lang.tr')}
+                </option>
+              ))}
+            </select>
+          </Row>
+          {toggle('launchAtLogin', t('settings.launchAtLogin'), isMac ? t('settings.launchAtLoginMac') : t('settings.launchAtLoginOther'))}
+          {toggle('keepRunningInTray', t('settings.tray'), t('settings.trayDesc'))}
+        </div>
+      </Section>
 
-      <h2>{t('settings.listener')}</h2>
-      <div className="card">
-        <Row title={t('settings.status')} desc={hookStateText(state, isMac)}>
-          <button className="btn sm" onClick={() => void window.lolapm.restartHook()}>
-            {t('settings.restart')}
-          </button>
-        </Row>
-        {isMac && (
-          <Row title={t('settings.macPerms')} desc={t('settings.macPermsDesc')}>
-            <div className="row">
-              <button className="btn sm" onClick={() => void window.lolapm.openPermissionSettings('input')}>
-                {t('btn.inputMonitoring')}
+      <Section title={t('settings.matches')}>
+        <div className="group">
+          {toggle('overlay', t('settings.overlay'), t('settings.overlayDesc', { hotkey: overlayHotkeyNote(info) }))}
+          {toggle('autoRecord', t('settings.autoRecord'), t('settings.autoRecordDesc'))}
+          <Row title={t('settings.minSession')} desc={t('settings.minSessionDesc')}>
+            <input type="number" aria-label={t('settings.minSession')} min={0} step={10} value={s.minSessionSec} onChange={(e) => set({ minSessionSec: Math.max(0, Number(e.target.value) || 0) })} />
+          </Row>
+        </div>
+      </Section>
+
+      <Section title={t('settings.counting')}>
+        <div className="group">
+          {toggle('focusFilter', t('settings.focusFilter'), t('settings.focusFilterDesc'))}
+          {toggle('listenAlways', t('settings.listenAlways'), t('settings.listenAlwaysDesc'))}
+          {toggle('countModifiers', t('settings.countModifiers'), t('settings.countModifiersDesc'))}
+          <Row title={t('settings.listener')} desc={hookStateText(state, isMac)}>
+            <button className="btn" onClick={() => void window.lolapm.restartHook()}>
+              {t('settings.restart')}
+            </button>
+          </Row>
+          {isMac && (
+            <Row title={t('settings.macPerms')} desc={t('settings.macPermsDesc')}>
+              <div className="buttons">
+                <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('input')}>
+                  {t('btn.inputMonitoring')}
+                </button>
+                <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('accessibility')}>
+                  {t('btn.accessibility')}
+                </button>
+              </div>
+            </Row>
+          )}
+        </div>
+      </Section>
+
+      <Section title={t('settings.privacy')} note={t('settings.sub')}>
+        <div className="group">{toggle('analytics', t('settings.analytics'), t('settings.analyticsDesc'))}</div>
+      </Section>
+
+      <Section title={t('settings.about')}>
+        <div className="group">
+          <Row title={`Juke APM ${info?.version ?? ''} ${t('brand.beta')}`} desc={updateStatusText(update)}>
+            <div className="buttons">
+              <button className="btn" disabled={update?.state === 'checking'} onClick={() => void window.lolapm.checkForUpdates()}>
+                {t('settings.checkUpdates')}
               </button>
-              <button className="btn sm" onClick={() => void window.lolapm.openPermissionSettings('accessibility')}>
-                {t('btn.accessibility')}
+              {update?.state === 'available' && (
+                <button className="btn primary" onClick={() => void window.lolapm.downloadUpdate()}>
+                  {t('update.download')}
+                </button>
+              )}
+            </div>
+          </Row>
+          <Row title={t('settings.data')} desc={info?.userData}>
+            <div className="buttons">
+              <button className="btn" onClick={() => void window.lolapm.openMatchesFolder()}>
+                {t('settings.dataFolder')}
+              </button>
+              <button className="btn" onClick={() => void window.lolapm.openLog()}>
+                {t('settings.logFile')}
               </button>
             </div>
           </Row>
-        )}
-      </div>
-
-      <h2>{t('settings.about')}</h2>
-      <div className="card">
-        <Row title={`Juke APM ${info?.version ?? ''} · ${t('brand.beta')}`} desc={t('settings.aboutDesc', { runtime: info?.runtime ?? '', platform: info?.platform ?? '' })}>
-          <div className="row">
-            <button className="btn sm" onClick={() => void window.lolapm.openMatchesFolder()}>
-              {t('settings.dataFolder')}
-            </button>
-            <button className="btn sm" onClick={() => void window.lolapm.openLog()}>
-              {t('settings.logFile')}
-            </button>
-          </div>
-        </Row>
-        <Row title={t('settings.updates')} desc={updateStatusText(update)}>
-          <div className="row">
-            {update?.state === 'available' && (
-              <button className="btn sm primary" onClick={() => void window.lolapm.downloadUpdate()}>
-                {t('update.download')}
-              </button>
-            )}
-            <button className="btn sm" disabled={update?.state === 'checking'} onClick={() => void window.lolapm.checkForUpdates()}>
-              {t('settings.checkUpdates')}
-            </button>
-          </div>
-        </Row>
-        <div className="mono" style={{ paddingTop: 10 }}>
-          {info?.userData}
         </div>
-      </div>
-    </div>
+        <p className="note legal">{t('settings.aboutDesc', { runtime: info?.runtime ?? '', platform: info?.platform ?? '' })}</p>
+      </Section>
+    </Page>
   );
 }
 

@@ -33,7 +33,7 @@ fn create_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
         .title("Juke APM")
         .inner_size(1120.0, 740.0)
         .min_inner_size(820.0, 560.0)
-        .background_color(tauri::window::Color(0x0b, 0x0e, 0x14, 0xff))
+        .background_color(tauri::window::Color(0x18, 0x18, 0x1a, 0xff))
         // Shown once the page has loaded, so the window never flashes white.
         .visible(false)
         // Only the app's own pages; links never open inside the app.

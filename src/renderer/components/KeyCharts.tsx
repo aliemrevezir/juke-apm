@@ -1,65 +1,38 @@
 import { t } from '@shared/i18n';
 import React from 'react';
 import type { ClickCounts } from '@shared/types';
-import { keyDistribution, lolKeyGrid } from '@shared/metrics/summarize';
+import { keyDistribution } from '@shared/metrics/summarize';
+import { fmtNum, fmtPct } from '../lang';
 
-export function KeyGrid({ keyCounts }: { keyCounts: Record<string, number> }) {
-  const grid = lolKeyGrid(keyCounts).slice(0, 14);
-  const max = Math.max(1, ...grid.map((k) => k.count));
+function Bars({ rows, tone }: { rows: Array<{ name: string; count: number; pct: number; share: number }>; tone: 'apm' | 'plain' }) {
   return (
-    <div className="keygrid">
-      {grid.map((k) => (
-        <div className="key" key={k.key} title={`${k.pct}%`}>
-          <div className="k">{k.key}</div>
-          <div className="c">{k.count}</div>
-          <i className="fill" style={{ width: `${(k.count / max) * 100}%` }} />
+    <div className="bars">
+      {rows.map((r) => (
+        <div className="bar" key={r.name}>
+          <span>{r.name}</span>
+          <div className="track">
+            <i className={tone} style={{ width: `${r.share * 100}%` }} />
+          </div>
+          <b>{fmtNum(r.count)}</b>
+          <span className="pct">{fmtPct(Math.round(r.pct))}</span>
         </div>
       ))}
     </div>
   );
 }
 
-export function KeyBars({ keyCounts, limit = 12 }: { keyCounts: Record<string, number>; limit?: number }) {
+export function KeyBars({ keyCounts, limit = 8 }: { keyCounts: Record<string, number>; limit?: number }) {
   const dist = keyDistribution(keyCounts, limit);
-  if (dist.length === 0) return <div className="empty">{t('keys.none')}</div>;
-  const max = dist[0].count;
-  return (
-    <div className="bars">
-      {dist.map((k) => (
-        <div className="bar" key={k.key}>
-          <span>{k.key}</span>
-          <div className="track">
-            <i style={{ width: `${(k.count / max) * 100}%` }} />
-          </div>
-          <span className="n">
-            {k.count} · {k.pct}%
-          </span>
-        </div>
-      ))}
-    </div>
-  );
+  if (dist.length === 0) return <p className="note">{t('keys.none')}</p>;
+  return <Bars tone="apm" rows={dist.map((k) => ({ name: k.key, count: k.count, pct: k.pct, share: k.count / dist[0].count }))} />;
 }
 
 export function ClickSplit({ clicks }: { clicks: ClickCounts }) {
   const total = clicks.left + clicks.right + clicks.middle + clicks.other || 1;
-  const pct = (n: number) => Math.round((n / total) * 100);
-  return (
-    <div className="bars">
-      {[
-        [t('keys.rightMove'), clicks.right],
-        [t('common.leftClick'), clicks.left],
-        [t('keys.middleClick'), clicks.middle]
-      ].map(([name, n]) => (
-        <div className="bar" key={String(name)} style={{ gridTemplateColumns: '130px 1fr 90px' }}>
-          <span>{name}</span>
-          <div className="track">
-            <i style={{ width: `${pct(Number(n))}%`, background: 'linear-gradient(90deg, var(--blue), #7cc1ff)' }} />
-          </div>
-          <span className="n">
-            {n} · {pct(Number(n))}%
-          </span>
-        </div>
-      ))}
-    </div>
-  );
+  const rows: Array<[string, number]> = [
+    [t('keys.rightMove'), clicks.right],
+    [t('common.leftClick'), clicks.left],
+    [t('keys.middleClick'), clicks.middle]
+  ];
+  return <Bars tone="plain" rows={rows.map(([name, count]) => ({ name, count, pct: (count / total) * 100, share: count / total }))} />;
 }

@@ -16,6 +16,7 @@ const K = codes as Record<string, number>;
 /**
  * ?shots: tanıtım sitesinin ekran görüntüleri için sabit (tohumlu) veri. Oyunun kurallarına uygun olsun diye
  * şampiyon adları yerine rol adları gösterilir, sütun başlığı da "Role" olur; "sahte veri" bildirimi çıkmaz.
+ * ?state=idle|permission|paused|manual|empty: Canlı ekranının ve boş listelerin öteki halleri.
  * ?lang=tr: tarayıcı modunda dili seç (varsayılan İngilizce).
  */
 const params = new URLSearchParams(location.search);
@@ -29,8 +30,8 @@ if (SHOTS) {
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
   const relabel: Record<'en' | 'tr', Partial<Record<keyof typeof DICTS.en, string>>> = {
-    en: { 'history.col.champion': 'Role', 'stats.col.champion': 'Role', 'stats.byChampion': 'By role' },
-    tr: { 'history.col.champion': 'Rol', 'stats.col.champion': 'Rol', 'stats.byChampion': 'Role göre' }
+    en: { 'stats.col.champion': 'Role', 'stats.byChampion': 'By role' },
+    tr: { 'stats.col.champion': 'Rol', 'stats.byChampion': 'Role göre' }
   };
   for (const lang of ['en', 'tr'] as const) Object.assign(DICTS[lang], relabel[lang]);
 }
@@ -78,7 +79,8 @@ function fakeMatch(daysAgo: number, champion: string, result: 'Win' | 'Lose', mi
   }, '0.1.0-mock', 0);
 }
 
-const matches: MatchRecord[] = [
+const STATE = params.get('state');
+const matches: MatchRecord[] = STATE === 'empty' ? [] : [
   fakeMatch(0, NAMES[0], 'Win', 31, 1.3),
   fakeMatch(1, NAMES[1], 'Lose', 27, 1.6),
   fakeMatch(1, NAMES[2], 'Win', 38, 1.2),
@@ -133,7 +135,7 @@ const extra: MatchSummary[] = params.has('many') ? manySummaries() : [];
 let settings: Settings = { ...DEFAULT_SETTINGS, language: isLang(params.get('lang')) ? (params.get('lang') as Settings['language']) : DEFAULT_SETTINGS.language };
 const live = new MetricsEngine();
 const LIVE_START = Date.now() - 400_000;
-live.startSession(LIVE_START, 'auto');
+if (STATE !== 'idle' && STATE !== 'permission' && STATE !== 'empty') live.startSession(LIVE_START, STATE === 'manual' ? 'manual' : 'auto');
 const listeners: Record<string, Array<(p: unknown) => void>> = {};
 const on = (ch: string) => (cb: (p: never) => void) => {
   (listeners[ch] ??= []).push(cb as (p: unknown) => void);
@@ -169,17 +171,18 @@ if (SHOTS) {
     if ((t - LIVE_START) % 960 < 120) live.tick(t);
   }
 }
-setInterval(() => pulse(Date.now()), 120);
+if (!STATE || STATE === 'manual') setInterval(() => pulse(Date.now()), 120);
+const IN_GAME = !STATE || STATE === 'paused';
 
 const state = (): AppState => ({
   live: live.tick(Date.now()),
-  hook: { state: 'running', eventsSeen: true },
-  focus: { known: true, isLoL: true, app: 'League of Legends' },
-  focusPaused: false,
+  hook: STATE === 'permission' ? { state: 'no-permission', code: 'need-accessibility' } : STATE === 'idle' ? { state: 'stopped' } : { state: 'running', eventsSeen: true },
+  focus: STATE === 'paused' ? { known: true, isLoL: false, app: 'Discord' } : { known: true, isLoL: true, app: 'League of Legends' },
+  focusPaused: STATE === 'paused',
   liveClient: {
-    inGame: true,
+    inGame: IN_GAME,
     lastError: null,
-    game: { gameMode: 'CLASSIC', mapName: 'Map11', gameTime: 400 + (Date.now() % 100000) / 1000, riotId: 'Sen#TR1', champion: NAMES[0], team: 'ORDER', level: 9, kills: 3, deaths: 1, assists: 4, creepScore: 92, result: null, players: [], events: [] }
+    game: !IN_GAME ? null : { gameMode: 'CLASSIC', mapName: 'Map11', gameTime: 400 + (Date.now() % 100000) / 1000, riotId: 'Sen#TR1', champion: NAMES[0], team: 'ORDER', level: 9, kills: 3, deaths: 1, assists: 4, creepScore: 92, result: null, players: [], events: [] }
   },
   settings
 });

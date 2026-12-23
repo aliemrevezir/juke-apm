@@ -402,7 +402,7 @@ async function main(): Promise<void> {
     overlayHotkey.dispose();
     overlayGate.cancel();
     overlay.destroy();
-    hook.stop();
+    hook.shutdown();
   };
   // Kapanış: oturumu kaydet, sonra bekleyen analitik isteklerine (en çok 2 sn) fırsat verip asıl çıkışı yap
   let analyticsFlushed = false;

@@ -18,11 +18,14 @@ const LOL_BUNDLE_PREFIX = 'com.riotgames.LeagueofLegends';
 /** Windows'ta oyun ve istemci süreç adları (uzantısız, küçük harf) */
 const WIN_LOL_PROCESSES = new Set(['league of legends', 'leagueclient', 'leagueclientux', 'leagueclientuxrender']);
 
+type RunFn = (cmd: string, args: string[]) => Promise<string>;
 type SpawnFn = (cmd: string, args: string[]) => Pick<ChildProcess, 'stdout' | 'kill' | 'on'>;
 
 export interface FocusWatcherOptions {
   platform?: NodeJS.Platform;
   spawn?: SpawnFn;
+  /** Runs `lsappinfo` on macOS */
+  run?: RunFn;
   /** Windows'ta PowerShell çökünce yeniden başlatmadan önce bekleme */
   restartDelayMs?: number;
 }
@@ -43,6 +46,7 @@ export class FocusWatcher extends EventEmitter {
   private restartTimer: NodeJS.Timeout | null = null;
   private readonly platform: NodeJS.Platform;
   private readonly spawnFn: SpawnFn;
+  private readonly runFn: RunFn;
   private readonly restartDelayMs: number;
 
   constructor(
@@ -52,6 +56,7 @@ export class FocusWatcher extends EventEmitter {
     super();
     this.platform = opts.platform ?? process.platform;
     this.spawnFn = opts.spawn ?? ((cmd, args) => nodeSpawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }));
+    this.runFn = opts.run ?? run;
     this.restartDelayMs = opts.restartDelayMs ?? 2000;
   }
 
@@ -138,10 +143,13 @@ export class FocusWatcher extends EventEmitter {
     if (this.busy) return;
     this.busy = true;
     try {
-      const asn = (await run('lsappinfo', ['front'])).trim();
+      const asn = (await this.runFn('lsappinfo', ['front'])).trim();
       if (!asn) throw new Error('lsappinfo front boş');
-      const info = await run('lsappinfo', ['info', '-only', 'bundleid', '-only', 'name', asn]);
+      const info = await this.runFn('lsappinfo', ['info', '-only', 'bundleid', '-only', 'name', asn]);
       const next = parseLsappinfo(info);
+      // Without a bundle id we cannot tell whether LoL is in front. Treat it as a failure so the filter
+      // turns itself off instead of pausing the count for the whole match.
+      if (!next.bundleId) throw new Error(`lsappinfo returned no bundle id: ${JSON.stringify(info.slice(0, 200))}`);
       this.failures = 0;
       this.setState({ known: true, ...next });
     } catch (err) {
@@ -190,10 +198,14 @@ while ($true) {
 `;
 }
 
-/** `lsappinfo info` çıktısından ad ve bundle id ayıkla */
+/**
+ * Reads the app name and bundle id from `lsappinfo info` output. The key names depend on the macOS version:
+ * older ones print `"CFBundleIdentifier"="…"` and `"LSDisplayName"="…"`. Newer ones (seen on 27.2.1) print
+ * `bundleID="…"` and put the quoted name at the start of the first line; missing values are `[ NULL ]`.
+ */
 export function parseLsappinfo(out: string): Omit<FocusState, 'known'> {
-  const bundleId = /"CFBundleIdentifier"="([^"]*)"/.exec(out)?.[1] ?? '';
-  const app = /"LSDisplayName"="([^"]*)"/.exec(out)?.[1] ?? '';
+  const bundleId = /(?:"CFBundleIdentifier"|\bbundleID)="([^"]*)"/.exec(out)?.[1] ?? '';
+  const app = (/"LSDisplayName"="([^"]*)"/.exec(out) ?? /^\s*"([^"]*)"\s+ASN:/.exec(out))?.[1] ?? '';
   return { app, bundleId, isLoL: bundleId.startsWith(LOL_BUNDLE_PREFIX) };
 }
 

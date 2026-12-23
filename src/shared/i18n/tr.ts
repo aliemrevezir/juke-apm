@@ -191,7 +191,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.autoRecord': 'Maçları otomatik kaydet',
   'settings.autoRecordDesc': "Oyunun yerel Live Client API'si maç algılayınca kayıt kendiliğinden başlar, maç bitince kaydedilir.",
   'settings.listenAlways': 'Maç dışında da dinle',
-  'settings.listenAlwaysDesc': 'Kapalıysa dinleyici yalnızca maç veya manuel oturum sırasında çalışır. Canlı önizleme o zaman maç dışında boş kalır.',
+  'settings.listenAlwaysDesc': 'Kapalıysa maç veya manuel oturum dışındaki tuş ve tıklamalar yok sayılır. Canlı önizleme o zaman maç dışında boş kalır.',
   'settings.countModifiers': 'Değiştirici tuşları say',
   'settings.countModifiersDesc': 'Shift, Ctrl, Alt ve Cmd basışlarını aksiyon olarak say (örn. Shift+Q kendine kullanım iki aksiyon olur).',
   'settings.tray': 'Pencere kapatılınca tepside çalış',

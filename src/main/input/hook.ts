@@ -5,18 +5,43 @@ import { log } from '../log';
 
 type UiohookModule = typeof import('uiohook-napi');
 
+export interface InputHookOptions {
+  platform?: NodeJS.Platform;
+  /** Loads the native module (lazy, so the app still opens when it cannot be loaded) */
+  load?: () => UiohookModule;
+}
+
 /**
- * uiohook-napi sarmalayıcısı. Native modül tembel yüklenir ki yüklenemezse uygulama açılmaya devam etsin.
- * start()/stop() idempotenttir: native start/stop yalnızca durum gerçekten değişirken çağrılır.
- * Olay zamanı için Date.now() kullanılır (libuiohook'un time alanı platforma göre epoch olmayabilir).
+ * Wrapper around uiohook-napi.
+ *
+ * The native hook is started once and stays up until the app quits; start()/stop() only decide whether its
+ * events are passed on. Cycling the native hook between matches is not safe on macOS: both native calls block the
+ * main thread until the hook thread answers, while the hook thread itself waits on the main thread for every key
+ * press (libuiohook uses dispatch_sync on the main queue). When the two meet, the whole app freezes.
+ *
+ * Event times use Date.now(), because libuiohook's own time field is not epoch based on every platform.
  */
 export class InputHook extends EventEmitter {
   private mod: UiohookModule | null = null;
   private loadError: string | null = null;
   private promptedAccessibility = false;
+  /** The native hook is up */
   private nativeRunning = false;
+  /** Any event arrived since the native hook came up, passed on or not: proves the permissions work */
+  private nativeSeen = false;
+  /** Events are passed on */
+  private listening = false;
   private status: HookStatus = { state: 'stopped' };
   private eventCount = 0;
+  private readonly platform: NodeJS.Platform;
+  private readonly load: () => UiohookModule;
+
+  constructor(opts: InputHookOptions = {}) {
+    super();
+    this.platform = opts.platform ?? process.platform;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    this.load = opts.load ?? (() => require('uiohook-napi') as UiohookModule);
+  }
 
   getStatus(): HookStatus {
     return this.status;
@@ -27,12 +52,12 @@ export class InputHook extends EventEmitter {
   }
 
   isRunning(): boolean {
-    return this.nativeRunning;
+    return this.listening;
   }
 
   /** macOS: Erişilebilirlik güvenilir mi (Giriş İzleme için doğrudan API yok) */
   accessibilityTrusted(): boolean | null {
-    if (process.platform !== 'darwin') return null;
+    if (this.platform !== 'darwin') return null;
     try {
       return systemPreferences.isTrustedAccessibilityClient(false);
     } catch {
@@ -41,12 +66,12 @@ export class InputHook extends EventEmitter {
   }
 
   start(): HookStatus {
-    if (this.nativeRunning) return this.status;
+    if (this.listening) return this.status;
+    if (this.nativeRunning) return this.listen();
     if (!this.mod) {
       if (this.loadError) return this.status; // tekrar tekrar require deneme
       try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        this.mod = require('uiohook-napi') as UiohookModule;
+        this.mod = this.load();
       } catch (err) {
         this.loadError = err instanceof Error ? err.message : String(err);
         log('hook: uiohook-napi yüklenemedi', this.loadError);
@@ -55,50 +80,62 @@ export class InputHook extends EventEmitter {
       }
       const u = this.mod.uIOhook;
       u.on('keydown', (e) => {
+        this.nativeSeen = true;
+        if (!this.listening) return;
         this.eventCount++;
         this.emit('keydown', e.keycode, Date.now());
       });
-      u.on('keyup', (e) => this.emit('keyup', e.keycode, Date.now()));
+      u.on('keyup', (e) => {
+        if (this.listening) this.emit('keyup', e.keycode, Date.now());
+      });
       u.on('mousedown', (e) => {
+        this.nativeSeen = true;
+        if (!this.listening) return;
         this.eventCount++;
         this.emit('mousedown', e.button, Date.now());
       });
     }
+    // Without the permission the native start is bound to fail; do not enter it at all
+    if (this.accessibilityTrusted() === false) return this.needAccessibility();
     try {
       this.mod.uIOhook.start();
       this.nativeRunning = true;
+      this.nativeSeen = false;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log('hook: start başarısız', message);
-      // macOS: libuiohook Erişilebilirlik izni yoksa "Failed to enable access for assistive devices" fırlatır
-      if (/assistive|accessibility/i.test(message) || this.accessibilityTrusted() === false) {
-        // Sistem diyaloğunu bir kez tetikle: macOS uygulamayı Erişilebilirlik listesine kendisi ekler,
-        // kullanıcıya yalnızca anahtarı açmak kalır.
-        if (process.platform === 'darwin' && !this.promptedAccessibility) {
-          this.promptedAccessibility = true;
-          try {
-            systemPreferences.isTrustedAccessibilityClient(true);
-          } catch {
-            /* diyalog açılamazsa el ile ekleme yolu zaten mesajda */
-          }
-        }
-        this.setStatus({ state: 'no-permission', code: 'need-accessibility' });
-      } else {
-        this.setStatus({ state: 'error', message });
-      }
+      // macOS: without the Accessibility permission libuiohook throws "Failed to enable access for assistive devices"
+      if (/assistive|accessibility/i.test(message)) return this.needAccessibility();
+      this.setStatus({ state: 'error', message });
       return this.status;
     }
-    const trusted = this.accessibilityTrusted();
-    if (trusted === false) {
-      this.setStatus({ state: 'no-permission', code: 'need-permissions' });
-    } else {
-      this.setStatus({ state: 'running', eventsSeen: this.eventCount > 0 });
-    }
-    log('hook: başladı', { accessibilityTrusted: trusted });
-    return this.status;
+    return this.listen();
   }
 
+  /** Stops passing events on. The native hook stays up, see the class comment. */
   stop(): void {
+    if (!this.listening) return;
+    this.listening = false;
+    this.setStatus({ state: 'stopped' });
+  }
+
+  /**
+   * "Restart listener" button, used after granting a permission. The native hook is cycled only when it has
+   * delivered nothing so far; a hook that works is left alone.
+   */
+  restart(): HookStatus {
+    this.stop();
+    if (this.nativeRunning && !this.nativeSeen) this.stopNative();
+    return this.start();
+  }
+
+  /** App is quitting: take the native hook down */
+  shutdown(): void {
+    this.stop();
+    this.stopNative();
+  }
+
+  private stopNative(): void {
     if (!this.nativeRunning) return;
     try {
       this.mod?.uIOhook.stop();
@@ -106,13 +143,35 @@ export class InputHook extends EventEmitter {
       log('hook: stop hatası', String(err));
     }
     this.nativeRunning = false;
-    this.setStatus({ state: 'stopped' });
+    this.nativeSeen = false;
   }
 
-  /** İzin verildikten sonra çağrılır: durdur, yeniden başlat, durumu yeniden değerlendir */
-  restart(): HookStatus {
-    this.stop();
-    return this.start();
+  private listen(): HookStatus {
+    this.listening = true;
+    const trusted = this.accessibilityTrusted();
+    if (trusted === false) {
+      this.setStatus({ state: 'no-permission', code: 'need-permissions' });
+    } else {
+      this.setStatus({ state: 'running', eventsSeen: this.nativeSeen });
+    }
+    log('hook: başladı', { accessibilityTrusted: trusted });
+    return this.status;
+  }
+
+  private needAccessibility(): HookStatus {
+    // Trigger the system dialog once: macOS then adds the app to the Accessibility list by itself
+    // and the user only has to flip the switch.
+    if (this.platform === 'darwin' && !this.promptedAccessibility) {
+      this.promptedAccessibility = true;
+      try {
+        systemPreferences.isTrustedAccessibilityClient(true);
+      } catch {
+        /* the message already explains how to add the app by hand */
+      }
+    }
+    if (this.status.state !== 'no-permission') log('hook: Accessibility permission missing, not started');
+    this.setStatus({ state: 'no-permission', code: 'need-accessibility' });
+    return this.status;
   }
 
   /** Olay geliyorsa izin kesin var: durumu düzelt */

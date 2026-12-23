@@ -192,7 +192,7 @@ export const en = {
   'settings.autoRecord': 'Record matches automatically',
   'settings.autoRecordDesc': "Recording starts on its own when the game's local Live Client API detects a match, and is saved when the match ends.",
   'settings.listenAlways': 'Listen outside matches too',
-  'settings.listenAlwaysDesc': 'When off, the listener runs only during a match or a manual session, so the Live preview stays empty outside matches.',
+  'settings.listenAlwaysDesc': 'When off, key presses and clicks outside a match or a manual session are ignored, so the Live preview stays empty then.',
   'settings.countModifiers': 'Count modifier keys',
   'settings.countModifiersDesc': 'Count Shift, Ctrl, Alt and Cmd presses as actions (for example a Shift+Q self-cast becomes two actions).',
   'settings.tray': 'Keep running in the tray when the window closes',

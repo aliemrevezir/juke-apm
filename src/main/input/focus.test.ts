@@ -15,6 +15,46 @@ describe('parseLsappinfo', () => {
   });
 });
 
+/** Real `lsappinfo info -only bundleid -only name` output on macOS 27.2.1 */
+const newFormat = (name: string, bundleId: string | null) =>
+  `"${name}" ASN:0x0-0x375074d: (in front) \n    bundleID=${bundleId ? `"${bundleId}"` : '[ NULL ] '}\n    bundle path=[ NULL ] \n    executable path=[ NULL ] \n !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none \n\n`;
+
+describe('parseLsappinfo (macOS 27 format)', () => {
+  it('reads the bundle id and the leading name', () => {
+    expect(parseLsappinfo(newFormat('League Of Legends', 'com.riotgames.LeagueofLegends.GameClient'))).toEqual({
+      app: 'League Of Legends',
+      bundleId: 'com.riotgames.LeagueofLegends.GameClient',
+      isLoL: true
+    });
+    expect(parseLsappinfo(newFormat('Juke APM', 'dev.aliemrevezir.juke-apm'))).toEqual({ app: 'Juke APM', bundleId: 'dev.aliemrevezir.juke-apm', isLoL: false });
+  });
+  it('reads a [ NULL ] bundle id as empty', () => {
+    expect(parseLsappinfo(newFormat('universalaccessd', null))).toEqual({ app: 'universalaccessd', bundleId: '', isLoL: false });
+  });
+});
+
+describe('FocusWatcher (macOS)', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  function make(info: () => string) {
+    return new FocusWatcher(2, { platform: 'darwin', run: async (_cmd, args) => (args[0] === 'front' ? 'ASN:0x0-0x1001:\n' : info()) });
+  }
+
+  it('turns the filter off when the output has no bundle id, and recovers', async () => {
+    let out = 'bundleID="com.brave.Browser"\n';
+    const w = make(() => out);
+    w.start();
+    await settle();
+    expect(w.getState()).toMatchObject({ known: true, isLoL: false });
+    out = 'someNewKey="com.riotgames.LeagueofLegends.GameClient"\n';
+    await settle();
+    expect(w.getState()).toEqual({ known: false, isLoL: true, app: '', bundleId: '' });
+    out = 'bundleID="com.riotgames.LeagueofLegends.GameClient"\n';
+    await settle();
+    expect(w.getState()).toMatchObject({ known: true, isLoL: true });
+    w.stop();
+  });
+});
+
 describe('FocusWatcher.setState', () => {
   it('yalnızca değişimde change yayar', () => {
     const w = new FocusWatcher();

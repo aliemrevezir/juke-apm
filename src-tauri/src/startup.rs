@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::log::log;
 
-/// Start in the tray only, without a window (for example together with the game's launcher).
+/// Start in the tray only, without a window (also how src/client_watch.rs opens the app).
 pub const HIDDEN_FLAG: &str = "--hidden";
 
 pub fn should_start_hidden<S: AsRef<str>>(args: impl IntoIterator<Item = S>) -> bool {
@@ -44,7 +44,7 @@ fn counts_as_release(identifier: &str, exe: &Path, own_data: bool) -> bool {
     identifier == RELEASE_ID && own_data && !exe.components().any(|c| c.as_os_str() == "target")
 }
 
-fn is_packaged() -> bool {
+pub fn is_packaged() -> bool {
     if cfg!(debug_assertions) {
         return false;
     }

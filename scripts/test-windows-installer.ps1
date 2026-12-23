@@ -60,10 +60,38 @@ $log = Get-Content "$env:JUKE_APM_DATA_DIR\juke-apm.log" -Raw
 Check 'the app came through its start' ($log -match 'startup: hidden=false')
 Stop-Process $app -Force
 Start-Sleep 2
+
+# "Open with the LoL client": a small process waits, and opens the app when a program called LeagueClient starts
+$watchName = 'dev.aliemrevezir.juke-apm.client-watch'
+$jukes = { @(Get-CimInstance Win32_Process -Filter "Name='juke-apm.exe'") }
+$apps = { @(& $jukes | Where-Object CommandLine -notmatch 'client-watch') }
+Set-Content "$env:JUKE_APM_DATA_DIR\settings.json" '{ "openWithClient": true }'
+$app = Start-Process $exe -PassThru
+Start-Sleep 10
+Check 'the watcher starts with Windows' ((Get-ItemProperty $run).$watchName -eq "`"$exe`" --client-watch $watchName")
+Stop-Process $app -Force
+Start-Sleep 7
+$watcher = & $jukes
+Check 'only the watcher is left' ($watcher.Count -eq 1 -and $watcher[0].CommandLine -match 'client-watch')
+$p = Get-Process -Id $watcher[0].ProcessId
+Write-Host ('watcher: {0:N1} MB private, {1:N1} MB working set, {2:N0} ms CPU in {3:N0} s' -f ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB), $p.TotalProcessorTime.TotalMilliseconds, ((Get-Date) - $p.StartTime).TotalSeconds)
+$fake = Join-Path $env:RUNNER_TEMP 'LeagueClient.exe'
+Copy-Item "$env:SystemRoot\System32\PING.EXE" $fake
+$client = Start-Process $fake -ArgumentList '-n', '600', '127.0.0.1' -PassThru
+Start-Sleep 20
+$opened = & $apps
+Check 'the app opened with the client, hidden' ($opened.Count -eq 1 -and $opened[0].CommandLine -match '--hidden')
+$p = Get-Process -Id $opened[0].ProcessId
+Write-Host ('hidden app: {0:N1} MB private, {1:N1} MB working set' -f ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB))
+Stop-Process $p -Force
+Start-Sleep 12
+Check 'the app stays closed while the same client runs' ((& $apps).Count -eq 0)
+Stop-Process $client -Force
 Remove-Item Env:JUKE_APM_DATA_DIR
 
 # Gone again, the data stays
 Run "$dir\uninstall.exe" @('/S', "_?=$dir")
 Check 'the new uninstall entry is gone' (-not (Test-Path $newEntry))
 Check 'the app is gone' (-not (Test-Path $exe))
+Check 'the watcher and its entry are gone' ((& $jukes).Count -eq 0 -and $null -eq (Get-ItemProperty $run).$watchName)
 Check 'the settings survive uninstalling' (Test-Path "$data\settings.json")

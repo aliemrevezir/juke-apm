@@ -85,7 +85,7 @@ export function SettingsView({ state }: { state: AppState | null }) {
   }, []);
   if (!s) return <Page title={t('nav.settings')}>{null}</Page>;
   const set = (patch: Partial<Settings>) => void window.lolapm.updateSettings(patch).then(setS);
-  const toggle = (key: 'autoRecord' | 'listenAlways' | 'countModifiers' | 'keepRunningInTray' | 'focusFilter' | 'overlay' | 'analytics' | 'launchAtLogin', title: string, desc: string) => (
+  const toggle = (key: 'autoRecord' | 'listenAlways' | 'countModifiers' | 'keepRunningInTray' | 'focusFilter' | 'overlay' | 'analytics' | 'launchAtLogin' | 'openWithClient', title: string, desc: string) => (
     <Row title={title} desc={desc}>
       <Switch label={title} on={s[key]} onChange={(v) => set({ [key]: v })} />
     </Row>
@@ -113,6 +113,7 @@ export function SettingsView({ state }: { state: AppState | null }) {
             </select>
           </Row>
           {toggle('launchAtLogin', t('settings.launchAtLogin'), isMac ? t('settings.launchAtLoginMac') : t('settings.launchAtLoginOther'))}
+          {toggle('openWithClient', t('settings.openWithClient'), isMac ? t('settings.openWithClientMac') : t('settings.openWithClientOther'))}
           {toggle('keepRunningInTray', t('settings.tray'), t('settings.trayDesc'))}
         </div>
       </Section>

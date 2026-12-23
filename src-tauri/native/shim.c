@@ -74,6 +74,7 @@ int32_t juke_ax_trusted(void) {
 #ifdef _WIN32
 #include <wchar.h>
 #include <windows.h>
+#include <tlhelp32.h>
 
 // File name of a process without the extension. False when the process cannot be read.
 static BOOL process_name(DWORD pid, WCHAR *out, size_t out_len) {
@@ -164,23 +165,24 @@ void juke_overlay_hide(void *handle) {
     ShowWindow((HWND) handle, SW_HIDE);
 }
 
-// Launch at login: the per-user Run key, under the value name of the Electron versions (up to 0.2.0),
-// so updating never leaves two entries. Returns 0 on success, else -1 with a message.
-int32_t juke_login_item(int32_t enabled, char *error, size_t error_len) {
+// An entry in the per-user Run key: this program, with `arguments` (NULL: none), starts at login.
+// Returns 0 on success, else -1 with a message.
+static int32_t set_run_entry(BOOL enabled, const WCHAR *value, const WCHAR *arguments, char *error, size_t error_len) {
     static const WCHAR *key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-    static const WCHAR *value = L"electron.app.Juke APM";
     LSTATUS rc;
     if (enabled) {
-        WCHAR command[1024];
-        command[0] = L'"';
-        DWORD len = GetModuleFileNameW(NULL, command + 1, 1000);
+        WCHAR program[1000], command[1400];
+        DWORD len = GetModuleFileNameW(NULL, program, 1000);
         if (len == 0 || len >= 1000) {
             snprintf(error, error_len, "no program path");
             return -1;
         }
-        command[len + 1] = L'"';
-        command[len + 2] = L'\0';
-        rc = RegSetKeyValueW(HKEY_CURRENT_USER, key, value, REG_SZ, command, (len + 3) * sizeof(WCHAR));
+        int chars = swprintf_s(command, 1400, arguments ? L"\"%s\" %s" : L"\"%s\"", program, arguments);
+        if (chars < 0) {
+            snprintf(error, error_len, "command too long");
+            return -1;
+        }
+        rc = RegSetKeyValueW(HKEY_CURRENT_USER, key, value, REG_SZ, command, (DWORD) (chars + 1) * sizeof(WCHAR));
     } else {
         rc = RegDeleteKeyValueW(HKEY_CURRENT_USER, key, value);
         if (rc == ERROR_FILE_NOT_FOUND) rc = ERROR_SUCCESS;
@@ -188,5 +190,63 @@ int32_t juke_login_item(int32_t enabled, char *error, size_t error_len) {
     if (rc == ERROR_SUCCESS) return 0;
     snprintf(error, error_len, "registry error %ld", (long) rc);
     return -1;
+}
+
+// Launch at login, under the value name of the Electron versions (up to 0.2.0), so updating never leaves two
+// entries.
+int32_t juke_login_item(int32_t enabled, char *error, size_t error_len) {
+    static const WCHAR *value = L"electron.app.Juke APM";
+    return set_run_entry(enabled != 0, value, NULL, error, error_len);
+}
+
+// The rest is for src/client_watch.rs. `name` is ASCII: the Run entry and the event below are both called that
+// (windows/hooks.nsh uses it too).
+
+int32_t juke_watch_at_login(int32_t enabled, const char *name, char *error, size_t error_len) {
+    WCHAR value[200], arguments[300];
+    if (swprintf_s(value, 200, L"%hs", name) < 0 || swprintf_s(arguments, 300, L"--client-watch %hs", name) < 0) {
+        snprintf(error, error_len, "name too long");
+        return -1;
+    }
+    return set_run_entry(enabled != 0, value, arguments, error, error_len);
+}
+
+// A named event per login session: that it exists says that a watcher runs, setting it stops that watcher.
+static HANDLE watch_stop;
+
+int32_t juke_watch_begin(const char *name) {
+    watch_stop = CreateEventA(NULL, TRUE, FALSE, name);
+    if (watch_stop == NULL) return 0;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        CloseHandle(watch_stop);
+        return 0;
+    }
+    return 1;
+}
+
+int32_t juke_watch_wait(uint32_t milliseconds) {
+    return WaitForSingleObject(watch_stop, milliseconds) == WAIT_TIMEOUT ? 1 : 0;
+}
+
+void juke_watch_stop(const char *name) {
+    HANDLE event = OpenEventA(EVENT_MODIFY_STATE, FALSE, name);
+    if (event == NULL) return;
+    SetEvent(event);
+    CloseHandle(event);
+}
+
+// Calls `visit` with the file name of every running program but this one. Returns 0 when there is no list.
+int32_t juke_each_process(void (*visit)(void *, const char *), void *context) {
+    HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (list == INVALID_HANDLE_VALUE) return 0;
+    PROCESSENTRY32W entry;
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(list, &entry); more; more = Process32NextW(list, &entry)) {
+        char name[MAX_PATH * 3];
+        if (entry.th32ProcessID == GetCurrentProcessId()) continue;
+        if (WideCharToMultiByte(CP_UTF8, 0, entry.szExeFile, -1, name, sizeof(name), NULL, NULL)) visit(context, name);
+    }
+    CloseHandle(list);
+    return 1;
 }
 #endif

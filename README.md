@@ -99,6 +99,8 @@ Juke APM checks [Releases](https://github.com/aliemrevezir/juke-apm/releases) a 
 | **EAPM** | APM without repeats of the same key or button within 100 ms, which filters right-click spam. |
 | **CPS** | Clicks in the last second, plus a 5-second average. |
 
+To have the app ready for every match, turn on *Settings › Open with the LoL client*. It then opens in the menu bar or tray when the client starts. On macOS nothing runs in the background until then, on Windows a small process waits for the client.
+
 Sessions shorter than 60 seconds are dropped. Outside a match nothing is saved, unless you start a manual session from the Live tab. New installations do not count outside matches at all; *Listen outside matches too* in Settings turns that on.
 
 ## Build from source

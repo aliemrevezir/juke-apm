@@ -143,6 +143,8 @@ export interface Settings {
   keepRunningInTray: boolean;
   /** macOS/Windows oturum açılışında başlat */
   launchAtLogin: boolean;
+  /** LoL istemcisi açılınca uygulamayı tepside aç */
+  openWithClient: boolean;
   /** Maç kaydında yalnızca oyun öndeyken say (alt-tab'da Discord vb. sayılmaz; macOS ve Windows) */
   focusFilter: boolean;
   /** Maç sırasında sağ üstte küçük, tıklanmaz overlay (anlık APM/EAPM/CPS, rekor uyarısı) */
@@ -159,6 +161,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minSessionSec: 60,
   keepRunningInTray: true,
   launchAtLogin: false,
+  openWithClient: false,
   focusFilter: true,
   overlay: true,
   analytics: true

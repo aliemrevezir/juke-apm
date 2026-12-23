@@ -218,6 +218,7 @@ pub fn default_settings() -> Map<String, Value> {
         "minSessionSec": 60,
         "keepRunningInTray": true,
         "launchAtLogin": false,
+        "openWithClient": false,
         "focusFilter": true,
         "overlay": true,
         "analytics": true
@@ -227,8 +228,17 @@ pub fn default_settings() -> Map<String, Value> {
     map
 }
 
-const BOOL_SETTINGS: [&str; 8] =
-    ["autoRecord", "listenAlways", "countModifiers", "keepRunningInTray", "launchAtLogin", "focusFilter", "overlay", "analytics"];
+const BOOL_SETTINGS: [&str; 9] = [
+    "autoRecord",
+    "listenAlways",
+    "countModifiers",
+    "keepRunningInTray",
+    "launchAtLogin",
+    "openWithClient",
+    "focusFilter",
+    "overlay",
+    "analytics",
+];
 
 /// Reduces a patch to the known keys with the right types.
 pub fn sanitize_settings_patch(patch: &Value) -> Map<String, Value> {

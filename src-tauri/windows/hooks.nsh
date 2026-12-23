@@ -10,6 +10,8 @@
 ; Launch at login, same name in both apps (native/shim.c)
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define RUN_VALUE "electron.app.Juke APM"
+; The process that waits for the League client: its Run entry and the event that stops it (src/client_watch.rs)
+!define WATCH_NAME "dev.aliemrevezir.juke-apm.client-watch"
 
 Var ElectronDir
 
@@ -34,7 +36,25 @@ Var ElectronDir
   ${EndIf}
 !macroend
 
+; Without this the installer would say that the app is still running, though the user has closed it. An updated
+; app starts the process again.
+!macro StopClientWatch
+  Push $0
+  System::Call 'kernel32::OpenEventW(i 2, i 0, w "${WATCH_NAME}") p .r0'
+  ${If} $0 <> 0
+    System::Call 'kernel32::SetEvent(p r0)'
+    System::Call 'kernel32::CloseHandle(p r0)'
+    Sleep 1000
+  ${EndIf}
+  Pop $0
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro StopClientWatch
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro StopClientWatch
   Push $0
   ; Not the installation folder: the uninstaller could not delete it if both apps use the same one
   SetOutPath $TEMP
@@ -80,5 +100,6 @@ Var ElectronDir
   ; Tauri only knows entries named after the product
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${WATCH_NAME}"
   ${EndIf}
 !macroend

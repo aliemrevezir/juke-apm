@@ -3,6 +3,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 mod analytics;
+mod client_watch;
 mod commands;
 mod core;
 mod doctor;
@@ -72,6 +73,9 @@ fn main() {
     if std::env::args().any(|a| a == doctor::FLAG) {
         std::process::exit(doctor::run());
     }
+    if std::env::args().any(|a| a == client_watch::FLAG) {
+        return client_watch::run();
+    }
     let context = tauri::generate_context!();
     let release = startup::is_release(&context.config().identifier);
     let data = paths::data_dir();
@@ -100,8 +104,13 @@ fn main() {
     }
 
     let builder = tauri::Builder::default()
-        // Must be registered first: a second launch only brings the running window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show_main(app)))
+        // Must be registered first: a second launch only brings the running window forward. Not a hidden one, which
+        // nobody asked to see.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !startup::should_start_hidden(args) {
+                window::show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build());
@@ -149,6 +158,11 @@ fn main() {
             let has_tray = tray::create(app, &settings);
             if settings["launchAtLogin"] == true {
                 std::thread::spawn(|| startup::apply_login_item(true));
+            }
+            // Again on every start: the app may have moved, and on Windows an update ends the watcher
+            if settings["openWithClient"] == true {
+                let identifier = app.config().identifier.clone();
+                std::thread::spawn(move || client_watch::apply(true, &identifier));
             }
             // `--hidden`: only the tray, no window and no Dock icon. Without the permission the window opens anyway,
             // because nothing else would say that the app cannot count.

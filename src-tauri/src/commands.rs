@@ -19,7 +19,7 @@ use crate::store::KeyTotals;
 use crate::lcu::resolver::ResultResolver;
 use crate::hotkey::Hotkey;
 use crate::update::{is_trusted_release_url, UpdateChecker, UpdateStatus};
-use crate::{export, hook, i18n, overlay, permission, startup, tray, window, AppPaths};
+use crate::{client_watch, export, hook, i18n, overlay, permission, startup, tray, window, AppPaths};
 
 /// First look for a missing result: the client needs a moment to show the end screen
 const RESULT_DELAY_MS: f64 = 3_000.0;
@@ -152,6 +152,9 @@ fn change_settings(app: &AppHandle, core: &Core, patch: &Value) -> Result<Map<St
     tray::refresh(app, &settings);
     if settings["launchAtLogin"] != before["launchAtLogin"] {
         startup::apply_login_item(settings["launchAtLogin"] == true);
+    }
+    if settings["openWithClient"] != before["openWithClient"] {
+        client_watch::apply(settings["openWithClient"] == true, &app.config().identifier);
     }
     let _ = app.emit("settings:changed", &settings);
     Ok(settings)

@@ -67,6 +67,12 @@ describe('Windows installer hook', () => {
     expect(hooks).toContain(`!define RUN_VALUE "${name}"`);
   });
 
+  it('stops and removes the process that waits for the League client', () => {
+    const { identifier } = JSON.parse(read('tauri.conf.json'));
+    expect(hooks).toContain(`!define WATCH_NAME "${identifier}.client-watch"`);
+    expect(read('src/client_watch.rs')).toContain('format!("{identifier}.client-watch")');
+  });
+
   it('never asks the old uninstaller to delete the matches', () => {
     const code = hooks.split('\n').filter((l) => !l.trim().startsWith(';')).join('\n');
     expect(code).toContain('/KEEP_APP_DATA');

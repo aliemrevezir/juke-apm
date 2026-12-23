@@ -26,6 +26,7 @@ signed test build on macOS, with a simulated and one real match).
 | Main window, close to tray, navigation blocked | `window.rs` | unit, app |
 | Single instance, `--hidden`, Dock icon | `main.rs`, `startup.rs` | unit, app |
 | Launch at login | `startup.rs` | code only |
+| Open with the LoL client (new, not in Electron) | `client_watch.rs` | unit; CI with a stand-in for the client |
 | Quit saves the open session, then sends what is pending | `main.rs`, `core.rs` | unit |
 | Update check, download and notes links | `update.rs`, `online.rs` | unit, one real request to GitHub |
 | Usage statistics, with `runtime: "tauri"` | `analytics.rs`, `core.rs` | unit |
@@ -64,7 +65,8 @@ game's display and followed every switch to another app and back.
 | `npm run checksums` | `release/SHA256SUMS.txt` over both files |
 
 The `windows-installer` workflow builds the Windows installer, installs it over Electron 0.2.0 and checks that the old
-app and its launch-at-login entry are gone, the data is still there and the new app starts.
+app and its launch-at-login entry are gone, the data is still there, the new app starts, and it opens with a stand-in
+for the LoL client.
 
 ## Still open
 

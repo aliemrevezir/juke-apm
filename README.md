@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/live.webp" alt="Live screen showing 121 actions per minute, 3 clicks per second and a chart of the last 3 minutes" width="720">
+  <img src="docs/screenshots/live.webp" alt="Live screen showing 127 actions per minute, 1 click per second and a bar for every second of the last 3 minutes" width="720">
 </p>
 
 ## Why
@@ -51,11 +51,11 @@ It is a **counter, not a cheat**: it injects nothing, reads no game memory and n
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/overlay.webp" alt="Overlay badge showing 84 APM, plus 16 percent against an average of 72, 84 EAPM, 1 CPS and a peak of 126"></td>
+    <td><img src="docs/screenshots/overlay.webp" alt="Overlay badge showing 90 APM, plus 24 percent against an average of 72, 90 EAPM, 0 CPS and a peak of 124"></td>
     <td><img src="docs/screenshots/match.webp" alt="Post-match screen with average APM, peak APM, clicks per second and an APM time chart"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/history.webp" alt="Match history table with result, KDA, duration, average and peak APM"></td>
+    <td><img src="docs/screenshots/history.webp" alt="Match history grouped by day, with result, KDA, duration, average and peak APM"></td>
     <td><img src="docs/screenshots/share-card.webp" alt="Share card with APM, CPS and peak values"></td>
   </tr>
 </table>

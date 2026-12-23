@@ -6,18 +6,15 @@ import { SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, type ShareCardData } from '@shared
 import { locale, t } from '@shared/i18n';
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif";
+// styles.css ile aynı renkler
 const C = {
-  bg0: '#0a0e16',
-  bg1: '#131c2e',
-  text: '#eef2f8',
-  muted: '#8b96a8',
-  line: '#243043',
-  dot: '#4a5872',
-  tile: 'rgba(255,255,255,0.045)',
-  gold: '#f0c96a',
-  blue: '#3fa0ff',
-  win: '#3dd68c',
-  lose: '#ff5d6c'
+  bg: '#18181a',
+  text: '#f1f1f3',
+  muted: '#a9a9af',
+  line: 'rgba(255,255,255,0.14)',
+  apm: '#f2c14b',
+  win: '#62acff',
+  lose: '#ff6f66'
 };
 
 /** Metni en fazla `maxW` genişliğe sığacak şekilde küçültür */
@@ -31,16 +28,6 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, si
   return s;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
 function fmt(n: number): string {
   return n.toLocaleString(locale(), { maximumFractionDigits: 1 });
 }
@@ -50,108 +37,64 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, d: ShareCardData): 
   const H = SHARE_CARD_HEIGHT;
   const P = 84; // kenar boşluğu
   const inner = W - P * 2;
+  const text = (s: string, x: number, y: number, color: string, font: string, align: CanvasTextAlign = 'left') => {
+    ctx.fillStyle = color;
+    ctx.font = `${font} ${FONT}`;
+    ctx.textAlign = align;
+    ctx.fillText(s, x, y);
+  };
+  const rule = (y: number) => {
+    ctx.fillStyle = C.line;
+    ctx.fillRect(P, y, inner, 2);
+  };
 
-  // Arka plan: koyu degrade + altın tonlu ışık
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, C.bg1);
-  bg.addColorStop(1, C.bg0);
-  ctx.fillStyle = bg;
+  ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W * 0.5, 520, 40, W * 0.5, 520, 620);
-  glow.addColorStop(0, 'rgba(240,201,106,0.16)');
-  glow.addColorStop(1, 'rgba(240,201,106,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-
   ctx.textBaseline = 'alphabetic';
 
-  // Üst satır: etiket + tarih
-  ctx.fillStyle = C.muted;
-  ctx.font = `700 30px ${FONT}`;
-  ctx.textAlign = 'left';
-  ctx.fillText(t('card.header'), P, 128);
-  ctx.textAlign = 'right';
-  ctx.font = `500 30px ${FONT}`;
-  ctx.fillText(d.date, W - P, 128);
+  // Şampiyon adı ve tarih
+  const titleSize = fitFont(ctx, d.title, 600, 96, inner);
+  text(d.title, P, 180, C.text, `600 ${titleSize}px`);
 
-  // Başlık: şampiyon adı
-  ctx.textAlign = 'left';
-  ctx.fillStyle = C.text;
-  fitFont(ctx, d.title, 800, 104, inner);
-  ctx.fillText(d.title, P, 245);
-
-  // Alt satır: sonuç · mod · süre · KDA
+  // Sonuç, mod, süre, KDA
   const parts: { text: string; color: string }[] = [];
   if (d.result && d.resultLabel) parts.push({ text: d.resultLabel, color: d.result === 'Win' ? C.win : C.lose });
   if (d.mode) parts.push({ text: d.mode, color: C.muted });
   parts.push({ text: d.duration, color: C.muted });
-  if (d.kda) parts.push({ text: `KDA ${d.kda}`, color: C.muted });
-  ctx.font = `600 40px ${FONT}`;
+  if (d.kda) parts.push({ text: d.kda, color: C.muted });
   let x = P;
   parts.forEach((p, i) => {
     if (i > 0) {
-      ctx.fillStyle = C.dot;
-      ctx.fillText('  •  ', x, 315);
-      x += ctx.measureText('  •  ').width;
+      text(' · ', x, 246, C.muted, '500 38px');
+      x += ctx.measureText(' · ').width;
     }
-    ctx.fillStyle = p.color;
-    ctx.fillText(p.text, x, 315);
+    text(p.text, x, 246, p.color, '500 38px');
     x += ctx.measureText(p.text).width;
   });
 
-  // Ana rakam: ortalama APM
-  ctx.textAlign = 'center';
-  ctx.fillStyle = C.muted;
-  ctx.font = `700 36px ${FONT}`;
-  ctx.fillText(t('card.avgApm'), W / 2, 455);
-  ctx.fillStyle = C.gold;
-  fitFont(ctx, fmt(d.apmAvg), 800, 330, inner);
-  ctx.fillText(fmt(d.apmAvg), W / 2, 765);
+  // Ana rakam: ortalama APM, sola yaslı ve kartın en büyük öğesi
+  const apm = fmt(d.apmAvg);
+  const apmSize = fitFont(ctx, apm, 600, 520, inner);
+  text(apm, P - apmSize * 0.045, 800, C.apm, `600 ${apmSize}px`);
+  text(t('card.avgApm'), P, 880, C.text, '500 44px');
 
-  // Üç kutu: zirve APM, CPS ort., CPS zirve
-  const tiles = [
-    { label: t('card.peakApm'), value: fmt(d.apmPeak), color: C.gold },
-    { label: t('card.cpsAvg'), value: fmt(d.cpsAvg), color: C.blue },
-    { label: t('card.cpsPeak'), value: fmt(d.cpsPeak), color: C.blue }
-  ];
-  const gap = 24;
-  const tw = (inner - gap * 2) / 3;
-  const ty = 850;
-  const th = 250;
-  tiles.forEach((t, i) => {
-    const tx = P + i * (tw + gap);
-    roundRect(ctx, tx, ty, tw, th, 28);
-    ctx.fillStyle = C.tile;
-    ctx.fill();
-    ctx.strokeStyle = C.line;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = C.muted;
-    ctx.font = `700 28px ${FONT}`;
-    ctx.fillText(t.label, tx + tw / 2, ty + 70);
-    ctx.fillStyle = t.color;
-    fitFont(ctx, t.value, 800, 124, tw - 40);
-    ctx.fillText(t.value, tx + tw / 2, ty + 200);
+  // Üç değer, aralarında kutu yok
+  rule(960);
+  const col = inner / 3;
+  [
+    { label: t('card.peakApm'), value: fmt(d.apmPeak) },
+    { label: t('card.cpsAvg'), value: fmt(d.cpsAvg) },
+    { label: t('card.cpsPeak'), value: fmt(d.cpsPeak) }
+  ].forEach((v, i) => {
+    const size = fitFont(ctx, v.value, 600, 96, col - 24);
+    text(v.value, P + i * col, 1078, C.text, `600 ${size}px`);
+    text(v.label, P + i * col, 1128, C.muted, '500 32px');
   });
 
   // Marka satırı
-  ctx.strokeStyle = C.line;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(P, H - 150);
-  ctx.lineTo(W - P, H - 150);
-  ctx.stroke();
-  ctx.textAlign = 'left';
-  ctx.fillStyle = C.gold;
-  roundRect(ctx, P, H - 103, 18, 40, 5);
-  ctx.fill();
-  ctx.fillStyle = C.text;
-  ctx.font = `800 40px ${FONT}`;
-  ctx.fillText(d.brand, P + 34, H - 69);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = C.muted;
-  ctx.font = `500 30px ${FONT}`;
-  ctx.fillText(t('card.tagline'), W - P, H - 71);
+  rule(1196);
+  text(d.brand, P, 1268, C.text, '600 38px');
+  text(d.date, W - P, 1268, C.muted, '500 32px', 'right');
 }
 
 /** Kartı çizer, PNG data URL döndürür */

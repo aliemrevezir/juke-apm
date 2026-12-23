@@ -1,118 +1,223 @@
-import React, { useEffect, useState } from 'react';
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { MatchRecord, MatchSummary } from '@shared/types';
-import { eventMarkers, formatDuration, perMinuteSeries, periodStats, rollingApmSeries } from '@shared/metrics/summarize';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { GameEvent, MatchRecord, MatchSummary } from '@shared/types';
+import { eventMarkers, formatDuration, perMinuteSeries, periodStats, rollingApmSeries, type Marker } from '@shared/metrics/summarize';
 import { gameModeLabel } from '@shared/liveclient/parse';
-import { fmtDate, useMatches } from '../hooks';
-import { Card, ChartTip } from '../components/ui';
-import { ClickSplit, KeyBars, KeyGrid } from '../components/KeyCharts';
+import { useMatches } from '../hooks';
+import { fmtDate, fmtDay, fmtNum, fmtTime } from '../lang';
+import { ConfirmDialog, Empty, Figures, Menu, Page, Section } from '../components/ui';
+import { axis, ChartTip, INK, PLOT } from '../components/charts';
+import { ChevronIcon } from '../components/icons';
+import { ClickSplit, KeyBars } from '../components/KeyCharts';
 import { KeyboardHeatmap } from '../components/KeyboardHeatmap';
 import { buildShareCard } from '@shared/shareCard';
 import { renderShareCardPng } from '../shareCardCanvas';
 import { t } from '@shared/i18n';
 
-export function HistoryView() {
+export const HistoryView = React.memo(function HistoryView() {
   const { matches } = useMatches();
   const [selected, setSelected] = useState<string | null>(null);
-  if (selected) return <MatchDetail id={selected} onBack={() => setSelected(null)} />;
+  const [returned, setReturned] = useState(false);
+  if (selected)
+    return (
+      <MatchDetail
+        id={selected}
+        onBack={() => {
+          setSelected(null);
+          setReturned(true);
+        }}
+      />
+    );
+  return <MatchList matches={matches} enter={returned ? 'pop' : undefined} onOpen={setSelected} />;
+});
+
+function groupByDay(matches: MatchSummary[]): Array<{ day: string; list: MatchSummary[] }> {
+  const out: Array<{ day: string; list: MatchSummary[] }> = [];
+  for (const m of matches) {
+    const day = fmtDay(m.startedAt);
+    const last = out[out.length - 1];
+    if (last?.day === day) last.list.push(m);
+    else out.push({ day, list: [m] });
+  }
+  return out;
+}
+
+function MatchList({ matches, enter, onOpen }: { matches: MatchSummary[]; enter?: 'pop'; onOpen: (id: string) => void }) {
+  const top = Math.max(1, ...matches.map((m) => m.apmAvg));
+  // The list arrives a moment after the page: the saved scroll position only applies once it has rows
   return (
-    <div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <div>
-          <h1>{t('nav.history')}</h1>
-          <p className="sub">{matches.length === 1 ? t('history.subOne') : t('history.sub', { n: matches.length })}</p>
-        </div>
-        <div className="row">
-          <button className="btn sm" onClick={() => void window.lolapm.openMatchesFolder()}>
+    <Page
+      title={t('nav.history')}
+      sub={matches.length === 1 ? t('history.subOne') : t('history.sub', { n: matches.length })}
+      enter={enter}
+      scrollKey={matches.length ? 'history' : undefined}
+      actions={
+        <>
+          <button className="btn" onClick={() => void window.lolapm.openMatchesFolder()}>
             {t('history.openFolder')}
           </button>
-          <button className="btn sm" disabled={matches.length === 0} onClick={() => void window.lolapm.exportAllCsv()}>
+          <button className="btn" disabled={matches.length === 0} onClick={() => void window.lolapm.exportAllCsv()}>
             {t('history.exportAll')}
           </button>
-        </div>
-      </div>
+        </>
+      }
+    >
       {matches.length === 0 ? (
-        <div className="card empty">
-          {t('history.empty')}
-        </div>
+        <Empty title={t('history.emptyTitle')}>{t('history.empty')}</Empty>
       ) : (
-        <div className="card" style={{ padding: 0 }}>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('history.col.date')}</th>
-                <th>{t('history.col.champion')}</th>
-                <th>{t('history.col.mode')}</th>
-                <th>{t('history.col.result')}</th>
-                <th>{t('history.col.kda')}</th>
-                <th className="num">{t('history.col.duration')}</th>
-                <th className="num">{t('history.col.apmAvg')}</th>
-                <th className="num">{t('history.col.eapm')}</th>
-                <th className="num">{t('history.col.apmPeak')}</th>
-                <th className="num">{t('history.col.cpsAvg')}</th>
-                <th className="num">{t('history.col.cpsPeak')}</th>
-                <th className="num">{t('history.col.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {matches.map((m) => (
-                <MatchRow key={m.id} m={m} onClick={() => setSelected(m.id)} />
+        <div className="matches">
+          <div className="match-row match-head" aria-hidden="true">
+            <span />
+            <span>{t('history.col.result')}</span>
+            <span>{t('history.col.kda')}</span>
+            <span className="num">{t('history.col.duration')}</span>
+            <span>{t('history.col.apmAvg')}</span>
+            <span className="num">{t('history.col.apmPeak')}</span>
+            <span className="num wide">{t('history.col.cpsAvg')}</span>
+            <span className="num wide">{t('history.col.time')}</span>
+            <span />
+          </div>
+          {groupByDay(matches).map(({ day, list }) => (
+            <section key={day}>
+              <h2>{day}</h2>
+              {list.map((m) => (
+                <MatchRow key={m.id} m={m} top={top} onClick={() => onOpen(m.id)} />
               ))}
-            </tbody>
-          </table>
+            </section>
+          ))}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
-function MatchRow({ m, onClick }: { m: MatchSummary; onClick: () => void }) {
+function Result({ result }: { result: 'Win' | 'Lose' | null | undefined }) {
+  if (!result) return <span>–</span>;
+  return <span className={result === 'Win' ? 'win' : 'lose'}>{t(result === 'Win' ? 'common.win' : 'common.loss')}</span>;
+}
+
+function MatchRow({ m, top, onClick }: { m: MatchSummary; top: number; onClick: () => void }) {
   return (
-    <tr className="click" onClick={onClick}>
-      <td>{fmtDate(m.startedAt)}</td>
-      <td>{m.champion ?? (m.source === 'manual' ? t('common.manualSession') : '–')}</td>
-      <td>{m.source === 'manual' && !m.gameMode ? '–' : gameModeLabel(m.gameMode)}</td>
-      <td className={m.result === 'Win' ? 'win' : m.result === 'Lose' ? 'lose' : ''}>{m.result === 'Win' ? t('common.win') : m.result === 'Lose' ? t('common.loss') : '–'}</td>
-      <td>{m.kda ?? '–'}</td>
-      <td className="num">{formatDuration(m.durationSec)}</td>
-      <td className="num">{m.apmAvg}</td>
-      <td className="num">{m.eapmAvg}</td>
-      <td className="num">{m.apmPeak60}</td>
-      <td className="num">{m.cpsAvg}</td>
-      <td className="num">{m.cpsPeak1}</td>
-      <td className="num">{m.totalActions}</td>
-    </tr>
+    <button className="match-row" onClick={onClick}>
+      <span className="who">
+        <b>{m.champion ?? (m.source === 'manual' ? t('common.manualSession') : '–')}</b>
+        {m.source === 'manual' && !m.gameMode ? null : <small>{gameModeLabel(m.gameMode)}</small>}
+      </span>
+      <Result result={m.result} />
+      <span>{m.kda ?? '–'}</span>
+      <span className="num">{formatDuration(m.durationSec)}</span>
+      <span className="apm">
+        <b>{fmtNum(Math.round(m.apmAvg))}</b>
+        <i style={{ width: `${(m.apmAvg / top) * 72}px` }} />
+      </span>
+      <span className="num">{fmtNum(m.apmPeak60)}</span>
+      <span className="num wide">{fmtNum(m.cpsAvg)}</span>
+      <span className="num wide quiet">{fmtTime(m.startedAt)}</span>
+      <ChevronIcon />
+    </button>
+  );
+}
+
+type EventKind = 'kill' | 'death' | 'assist' | 'objective';
+const EVENT_KINDS: EventKind[] = ['kill', 'death', 'assist', 'objective'];
+const kindOf = (k: GameEvent['kind']): EventKind => (k === 'kill' || k === 'death' || k === 'assist' ? k : 'objective');
+
+/** Told apart by shape as well as colour */
+function EventGlyph({ kind }: { kind: EventKind }) {
+  return (
+    <svg className={`glyph ${kind}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+      {kind === 'kill' && <circle cx="5" cy="5" r="4" fill="currentColor" />}
+      {kind === 'death' && <path d="M1.8 1.8l6.4 6.4M8.2 1.8 1.8 8.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+      {kind === 'assist' && <circle cx="5" cy="5" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.6" />}
+      {kind === 'objective' && <path d="M5 .6 9.4 5 5 9.4.6 5Z" fill="currentColor" />}
+    </svg>
+  );
+}
+
+const EVENT_LABEL = { kill: 'match.kills', death: 'match.deaths', assist: 'match.assists', objective: 'match.objectives' } as const;
+
+function MatchChart({ m, markers }: { m: MatchRecord; markers: Marker[] }) {
+  const end = Math.max(1, m.perSecondActions.length - 1);
+  const apm = useMemo(() => rollingApmSeries(m.perSecondActions, 5), [m]);
+  const cps = useMemo(() => {
+    const minutes = perMinuteSeries(m);
+    // Close the last step at the end of the match
+    return [...minutes.map((p) => ({ t: (p.minute - 1) * 60, cps: p.cps })), { t: end, cps: minutes[minutes.length - 1]?.cps ?? 0 }];
+  }, [m, end]);
+  const step = end > 40 * 60 ? 600 : end > 10 * 60 ? 300 : 60;
+  const ticks = Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step);
+  const time = (v: unknown) => formatDuration(Number(v));
+  const x = { dataKey: 't', type: 'number' as const, domain: [0, end] as [number, number], ticks, ...axis };
+  const margin = { top: 8, right: PLOT.right, left: 0, bottom: 0 };
+  return (
+    <div className="match-chart">
+      {markers.length > 0 && (
+        <div className="lane" style={{ marginLeft: PLOT.left, marginRight: PLOT.right }}>
+          {markers.map((k, i) => (
+            <span key={i} style={{ left: `${(k.t / end) * 100}%` }} title={formatDuration(k.t)}>
+              <EventGlyph kind={kindOf(k.kind)} />
+            </span>
+          ))}
+        </div>
+      )}
+      <div style={{ height: 220 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={apm} margin={margin}>
+            <CartesianGrid stroke={INK.grid} vertical={false} />
+            <XAxis {...x} hide />
+            <YAxis {...axis} width={PLOT.left} tickFormatter={fmtNum} />
+            {markers.map((k, i) => (
+              <ReferenceLine key={i} x={k.t} stroke="rgba(255,255,255,0.12)" />
+            ))}
+            <Tooltip cursor={{ stroke: 'rgba(255,255,255,0.3)' }} content={<ChartTip fmt={time} />} />
+            <Line type="linear" dataKey="apm" name="APM" stroke={INK.apm} strokeWidth={2} strokeLinejoin="round" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="chart-label" style={{ marginLeft: PLOT.left }}>{t('match.seriesCps')}</p>
+      <div style={{ height: 92 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={cps} margin={margin}>
+            <CartesianGrid stroke={INK.grid} vertical={false} />
+            <XAxis {...x} tickFormatter={time} />
+            <YAxis {...axis} width={PLOT.left} tickCount={3} tickFormatter={fmtNum} />
+            <Tooltip cursor={{ stroke: 'rgba(255,255,255,0.3)' }} content={<ChartTip fmt={time} />} />
+            <Area type="stepAfter" dataKey="cps" name="CPS" stroke={INK.plain} strokeWidth={1.5} fill={INK.plain} fillOpacity={0.16} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   );
 }
 
 export function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [m, setM] = useState<MatchRecord | null | undefined>(undefined);
   const [savingCard, setSavingCard] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     void window.lolapm.getMatch(id).then(setM);
   }, [id]);
-  if (m === undefined) return <div className="empty">{t('common.loading')}</div>;
+
+  const back = { label: t('nav.history'), onClick: onBack };
+  if (m === undefined)
+    return (
+      <Page title="" back={back}>
+        {null}
+      </Page>
+    );
   if (m === null)
     return (
-      <div>
-        <button className="back" onClick={onBack}>
-          {t('match.back')}
-        </button>
-        <div className="empty">{t('match.notFound')}</div>
-      </div>
+      <Page title={t('nav.history')} back={back}>
+        <Empty title={t('match.notFound')} />
+      </Page>
     );
 
-  const rolling = rollingApmSeries(m.perSecondActions, 5);
-  const minutes = perMinuteSeries(m);
-  const chart = rolling.map((p) => ({ t: p.t, apm: p.apm, cps: minutes[Math.floor(p.t / 60)]?.cps ?? 0 }));
   const markers = eventMarkers(m);
   const periods = periodStats(m);
-  const markerColor: Record<string, string> = { kill: '#3dd68c', death: '#ff5d6c', assist: '#7cc1ff', objective: '#c89b3c', turret: '#c89b3c' };
-  const counts = markers.reduce<Record<string, number>>((acc, k) => ({ ...acc, [k.kind]: (acc[k.kind] ?? 0) + 1 }), {});
-  const title = m.game?.champion ? `${m.game.champion} · ${gameModeLabel(m.game.gameMode)}` : t('common.manualSession');
+  const g = m.game;
 
   const del = async () => {
-    if (!confirm(t('match.confirmDelete'))) return;
+    setConfirming(false);
     if (await window.lolapm.deleteMatch(m.id)) onBack();
   };
 
@@ -126,123 +231,107 @@ export function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) 
   };
 
   return (
-    <div>
-      <button className="back" onClick={onBack}>
-        {t('match.back')}
-      </button>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <h1>{title}</h1>
-          <p className="sub">
-            {fmtDate(m.startedAt)} · {formatDuration(m.durationSec)}
-            {m.game ? ` · ${m.game.kills}/${m.game.deaths}/${m.game.assists} · ${m.game.creepScore} CS` : ''}
-            {m.game?.result ? (
+    <>
+      <Page
+        title={g?.champion || t('common.manualSession')}
+        sub={
+          <>
+            {g?.result ? (
               <>
+                <span title={m.resultSource?.startsWith('lcu') ? t('match.fromClientTitle') : undefined}>
+                  <Result result={g.result} />
+                </span>
                 {' · '}
-                <span className={m.game.result === 'Win' ? 'win' : 'lose'}>{m.game.result === 'Win' ? t('common.win') : t('common.loss')}</span>
-                {m.resultSource?.startsWith('lcu') ? <span title={t('match.fromClientTitle')}>{t('match.fromClient')}</span> : null}
               </>
             ) : null}
-          </p>
-        </div>
-        <div className="row">
-          <button className="btn sm primary" disabled={savingCard} onClick={() => void saveCard()} title={t('match.saveCardTitle')}>
-            {t('match.saveCard')}
-          </button>
-          <button className="btn sm" onClick={() => void window.lolapm.exportMatchCsv(m.id, 'timeline')}>
-            {t('match.timelineCsv')}
-          </button>
-          <button className="btn sm" onClick={() => void window.lolapm.exportMatchCsv(m.id, 'keys')}>
-            {t('match.keysCsv')}
-          </button>
-          <button className="btn sm danger" onClick={() => void del()}>
-            {t('match.delete')}
-          </button>
-        </div>
-      </div>
+            {[g ? gameModeLabel(g.gameMode) : null, fmtDate(m.startedAt), formatDuration(m.durationSec)].filter(Boolean).join(' · ')}
+          </>
+        }
+        back={back}
+        enter="push"
+        actions={
+          <>
+            <button className="btn quiet" onClick={() => setConfirming(true)}>
+              {t('match.delete')}
+            </button>
+            <Menu
+              label={t('match.export')}
+              items={[
+                { label: t('match.timelineCsv'), onSelect: () => void window.lolapm.exportMatchCsv(m.id, 'timeline') },
+                { label: t('match.keysCsv'), onSelect: () => void window.lolapm.exportMatchCsv(m.id, 'keys') }
+              ]}
+            />
+            <button className="btn primary" disabled={savingCard} onClick={() => void saveCard()} title={t('match.saveCardTitle')}>
+              {t('match.saveCard')}
+            </button>
+          </>
+        }
+      >
+        <Figures
+          lead
+          items={[
+            { label: t('match.apmAvg'), value: fmtNum(Math.round(m.apm.avg)), tone: 'apm' },
+            { label: t('match.apmPeak'), value: fmtNum(m.apm.peak60) },
+            { label: t('match.eapmAvg'), value: m.apm.effAvg == null ? '–' : fmtNum(Math.round(m.apm.effAvg)), title: t('live.eapmTitle') },
+            { label: t('match.cpsAvg'), value: fmtNum(m.cps.avg) },
+            { label: t('match.cpsPeak'), value: fmtNum(m.cps.peak1) },
+            ...(g ? [{ label: t('history.col.kda'), value: `${g.kills}/${g.deaths}/${g.assists}`, hint: `${g.creepScore} CS` }] : [])
+          ]}
+        />
 
-      <div className="grid cols-5">
-        <Card label={t('match.apmAvg')} value={m.apm.avg} />
-        <Card label={t('match.eapmAvg')} value={m.apm.effAvg ?? '–'} />
-        <Card label={t('match.apmPeak')} value={m.apm.peak60} />
-        <Card label={t('match.cpsAvg')} value={m.cps.avg} />
-        <Card label={t('match.cpsPeak')} value={m.cps.peak1} />
-      </div>
-
-      <h2>
-        {t('match.chart')}
-        {markers.length > 0 && (
-          <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, marginLeft: 12 }}>
-            <span className="win">│</span> {t('match.kills', { n: counts.kill ?? 0 })} · <span className="lose">│</span> {t('match.deaths', { n: counts.death ?? 0 })} · <span style={{ color: '#7cc1ff' }}>│</span> {t('match.assists', { n: counts.assist ?? 0 })}
-          </span>
-        )}
-      </h2>
-      <div className="card" style={{ height: 260, padding: '12px 8px 4px' }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chart} margin={{ top: 4, right: 10, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="#243043" vertical={false} />
-            <XAxis dataKey="t" tickFormatter={(t: number) => formatDuration(t)} stroke="#8b96a8" fontSize={11} minTickGap={40} />
-            <YAxis yAxisId="apm" stroke="#8b96a8" fontSize={11} width={36} />
-            <YAxis yAxisId="cps" orientation="right" stroke="#8b96a8" fontSize={11} width={30} />
-            <Tooltip content={<ChartTip fmt={(l) => formatDuration(Number(l))} />} />
-            {markers.map((k, i) => (
-              <ReferenceLine key={i} yAxisId="apm" x={Math.round(k.t / 5) * 5} stroke={markerColor[k.kind]} strokeOpacity={0.7} strokeDasharray={k.kind === 'assist' ? '2 4' : undefined} />
-            ))}
-            <Bar yAxisId="cps" dataKey="cps" name={t('match.seriesCps')} fill="#3fa0ff" opacity={0.35} isAnimationActive={false} />
-            <Line yAxisId="apm" type="monotone" dataKey="apm" name="APM" stroke="#f0c96a" dot={false} strokeWidth={2} isAnimationActive={false} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-
-      {periods.length > 0 && (
-        <>
-          <h2>{t('match.periods')}</h2>
-          <div className="grid cols-3">
-            {periods.map((p) => (
-              <div className="card" key={p.label}>
-                <div className="label">
-                  {p.label} · {formatDuration(p.fromSec)}–{formatDuration(p.toSec)}
-                </div>
-                <div className="value">
-                  {p.apm} <span className="unit" style={{ fontSize: 13, color: 'var(--muted)' }}>APM</span>
-                </div>
-                <div style={{ color: 'var(--muted)', fontSize: 13 }}>{t('match.cpsPerSec', { n: p.cps })}</div>
+        <Section
+          title={t('match.chart')}
+          aside={
+            markers.length > 0 && (
+              <div className="legend">
+                {EVENT_KINDS.map((k) => {
+                  const n = markers.filter((x) => kindOf(x.kind) === k).length;
+                  return n > 0 ? (
+                    <span key={k}>
+                      <EventGlyph kind={k} />
+                      {t(EVENT_LABEL[k], { n })}
+                    </span>
+                  ) : null;
+                })}
               </div>
-            ))}
-          </div>
-        </>
-      )}
+            )
+          }
+        >
+          <MatchChart m={m} markers={markers} />
+        </Section>
 
-      <div className="grid cols-2" style={{ marginTop: 14 }}>
-        <div className="card">
-          <div className="label" style={{ marginBottom: 12 }}>
-            {t('match.gameKeys')}
+        {periods.length > 0 && (
+          <Section title={t('match.periods')}>
+            <Figures items={periods.map((p) => ({ label: `${p.label}, ${formatDuration(p.fromSec)}–${formatDuration(p.toSec)}`, value: fmtNum(p.apm), unit: 'APM', hint: `${fmtNum(p.cps)} CPS` }))} />
+          </Section>
+        )}
+
+        <Section title={t('match.heatmap')}>
+          <KeyboardHeatmap keyCounts={m.keyCounts} />
+        </Section>
+
+        <div className="split">
+          <Section title={t('match.topKeys')}>
+            <KeyBars keyCounts={m.keyCounts} />
+          </Section>
+          <div>
+            <Section title={t('match.mouse')}>
+              <ClickSplit clicks={m.clicks} />
+            </Section>
+            <Section title={t('match.totals')}>
+              <Figures
+                items={[
+                  { label: t('common.totalActions'), value: fmtNum(m.totals.actions) },
+                  { label: t('common.keyPresses'), value: fmtNum(m.totals.keys) },
+                  { label: t('match.clicks'), value: fmtNum(m.totals.clicks) },
+                  { label: t('match.effective'), value: m.totals.effective == null ? '–' : fmtNum(m.totals.effective) }
+                ]}
+              />
+            </Section>
           </div>
-          <KeyGrid keyCounts={m.keyCounts} />
-          <div className="label" style={{ margin: '18px 0 10px' }}>
-            {t('match.mouse')}
-          </div>
-          <ClickSplit clicks={m.clicks} />
         </div>
-        <div className="card">
-          <div className="label" style={{ marginBottom: 12 }}>
-            {t('match.topKeys')}
-          </div>
-          <KeyBars keyCounts={m.keyCounts} limit={12} />
-        </div>
-      </div>
-
-      <h2>{t('match.heatmap')}</h2>
-      <div className="card">
-        <KeyboardHeatmap keyCounts={m.keyCounts} clicks={m.clicks} />
-      </div>
-
-      <div className="grid cols-4" style={{ marginTop: 14 }}>
-        <Card label={t('common.totalActions')} value={m.totals.actions} />
-        <Card label={t('common.keyPresses')} value={m.totals.keys} />
-        <Card label={t('match.clicks')} value={m.totals.clicks} />
-        <Card label={t('match.effective')} value={m.totals.effective ?? '–'} />
-      </div>
-    </div>
+      </Page>
+      {confirming && <ConfirmDialog title={t('match.confirmDeleteTitle')} body={t('match.confirmDelete')} action={t('match.delete')} onConfirm={() => void del()} onCancel={() => setConfirming(false)} />}
+    </>
   );
 }

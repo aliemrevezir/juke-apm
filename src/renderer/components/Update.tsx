@@ -23,13 +23,13 @@ export function UpdateBanner({ status }: { status: UpdateStatus | null }) {
   const isWin = navigator.userAgent.includes('Windows');
   return (
     <div className="banner update" role="status">
-      <div className="update-text">
-        <strong>{t('update.bannerTitle', { version: latest.version })}</strong>
-        <p>{downloading ? t(isWin ? 'update.howWin' : 'update.howMac') : latest.notes || t('update.bannerBody', { current })}</p>
-      </div>
-      <div className="row">
+      <p>
+        <b>{t('update.bannerTitle', { version: latest.version })}</b>
+        <span>{downloading ? t(isWin ? 'update.howWin' : 'update.howMac') : latest.notes || t('update.bannerBody', { current })}</span>
+      </p>
+      <div className="buttons">
         <button
-          className="btn sm primary"
+          className="btn primary"
           onClick={() => {
             setDownloading(true);
             void window.lolapm.downloadUpdate();
@@ -37,11 +37,11 @@ export function UpdateBanner({ status }: { status: UpdateStatus | null }) {
         >
           {t('update.download')}
         </button>
-        <button className="btn sm" onClick={() => void window.lolapm.openUpdateNotes()}>
+        <button className="btn" onClick={() => void window.lolapm.openUpdateNotes()}>
           {t('update.whatsNew')}
         </button>
         <button
-          className="btn sm ghost"
+          className="btn quiet"
           onClick={() => {
             dismissedVersion = latest.version;
             setDismissed(latest.version);

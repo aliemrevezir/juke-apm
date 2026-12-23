@@ -7,7 +7,9 @@ import { assetMatches } from '@shared/update';
 import { findInstaller, MAC, SUMS, WINDOWS, writeSums } from './release-assets.cjs';
 
 const tauri = resolve(__dirname, '../src-tauri');
-const read = (file: string): string => readFileSync(join(tauri, file), 'utf8');
+/** With LF line ends: git checks text files out with CRLF on Windows */
+const text = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+const read = (file: string): string => text(join(tauri, file));
 
 describe('release files', () => {
   it('have the names that released apps look for', () => {
@@ -36,7 +38,7 @@ describe('release files', () => {
 
 describe('version', () => {
   it('is the same everywhere: the update check compares it with the latest release', () => {
-    const root = (file: string): string => readFileSync(resolve(__dirname, '..', file), 'utf8');
+    const root = (file: string): string => text(resolve(__dirname, '..', file));
     const { version } = JSON.parse(root('package.json'));
     const lock = JSON.parse(root('package-lock.json'));
     expect([lock.version, lock.packages[''].version]).toEqual([version, version]);

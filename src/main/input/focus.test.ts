@@ -34,7 +34,6 @@ describe('parseLsappinfo (macOS 27 format)', () => {
 });
 
 describe('FocusWatcher (macOS)', () => {
-  const settle = () => new Promise((r) => setTimeout(r, 30));
   function make(info: () => string) {
     return new FocusWatcher(2, { platform: 'darwin', run: async (_cmd, args) => (args[0] === 'front' ? 'ASN:0x0-0x1001:\n' : info()) });
   }
@@ -43,14 +42,12 @@ describe('FocusWatcher (macOS)', () => {
     let out = 'bundleID="com.brave.Browser"\n';
     const w = make(() => out);
     w.start();
-    await settle();
-    expect(w.getState()).toMatchObject({ known: true, isLoL: false });
+    // Waits for the state, not for a fixed time: timers on Windows only fire about every 16 ms
+    await vi.waitFor(() => expect(w.getState()).toMatchObject({ known: true, isLoL: false }));
     out = 'someNewKey="com.riotgames.LeagueofLegends.GameClient"\n';
-    await settle();
-    expect(w.getState()).toEqual({ known: false, isLoL: true, app: '', bundleId: '' });
+    await vi.waitFor(() => expect(w.getState()).toEqual({ known: false, isLoL: true, app: '', bundleId: '' }));
     out = 'bundleID="com.riotgames.LeagueofLegends.GameClient"\n';
-    await settle();
-    expect(w.getState()).toMatchObject({ known: true, isLoL: true });
+    await vi.waitFor(() => expect(w.getState()).toMatchObject({ known: true, isLoL: true }));
     w.stop();
   });
 });

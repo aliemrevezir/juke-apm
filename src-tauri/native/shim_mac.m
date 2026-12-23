@@ -13,15 +13,6 @@ int32_t juke_ax_trusted(void) {
     return AXIsProcessTrusted() ? 1 : 0;
 }
 
-// Opens the system Accessibility dialog. Called once when listening first fails for lack of permission,
-// matching the Electron build's isTrustedAccessibilityClient(true).
-int32_t juke_ax_prompt(void) {
-    @autoreleasepool {
-        NSDictionary *opts = @{(id) kAXTrustedCheckOptionPrompt : @YES};
-        return AXIsProcessTrustedWithOptions((CFDictionaryRef) opts) ? 1 : 0;
-    }
-}
-
 // The frontmost application, for the focus filter (src/focus.rs). Returns 1 when one was found, else -1.
 // An application without a bundle id gives an empty id.
 //

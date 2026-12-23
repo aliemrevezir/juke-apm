@@ -67,7 +67,7 @@ const api: LolApmApi = {
   updateSettings: (patch) => invoke<Settings>('settings_update', { patch }),
 
   restartHook: () => invoke<HookStatus>('hook_restart'),
-  openPermissionSettings: (pane) => invoke<void>('hook_open_permission_settings', { pane }),
+  openPermissionSettings: () => invoke<void>('hook_open_permission_settings'),
   appInfo: () => invoke<AppInfo>('app_info'),
   openLog: () => invoke<void>('app_open_log'),
 

@@ -23,6 +23,7 @@ mod migrate;
 mod online;
 mod overlay;
 mod paths;
+mod permission;
 mod startup;
 mod store;
 mod tray;
@@ -149,8 +150,9 @@ fn main() {
             if settings["launchAtLogin"] == true {
                 std::thread::spawn(|| startup::apply_login_item(true));
             }
-            // `--hidden`: only the tray, no window and no Dock icon
-            let hidden = has_tray && startup::should_start_hidden(std::env::args());
+            // `--hidden`: only the tray, no window and no Dock icon. Without the permission the window opens anyway,
+            // because nothing else would say that the app cannot count.
+            let hidden = has_tray && startup::should_start_hidden(std::env::args()) && hook::trusted();
             log::log(format!("startup: hidden={hidden}"));
             if hidden {
                 #[cfg(target_os = "macos")]

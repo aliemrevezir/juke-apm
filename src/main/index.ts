@@ -232,13 +232,9 @@ async function main(): Promise<void> {
     return s;
   });
   ipcMain.handle('hook:restart', () => hook.restart());
-  ipcMain.handle('hook:openPermissionSettings', (_e, pane: 'input' | 'accessibility') => {
-    if (process.platform === 'darwin') {
-      const url = pane === 'accessibility' ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility' : 'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent';
-      return shell.openExternal(url);
-    }
-    return Promise.resolve();
-  });
+  ipcMain.handle('hook:openPermissionSettings', () =>
+    process.platform === 'darwin' ? shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility') : undefined
+  );
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     logPath,

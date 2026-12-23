@@ -60,7 +60,8 @@ export interface LolApmApi {
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
 
   restartHook(): Promise<HookStatus>;
-  openPermissionSettings(pane: 'input' | 'accessibility'): Promise<void>;
+  /** macOS: opens the Accessibility list in System Settings, in the Tauri app with the icon to drag into it */
+  openPermissionSettings(): Promise<void>;
   appInfo(): Promise<AppInfo>;
   openLog(): Promise<void>;
 

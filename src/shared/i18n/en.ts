@@ -214,7 +214,10 @@ export const en = {
   'settings.macPerms': 'Accessibility permission',
   'settings.macPermsDesc': 'macOS lets Juke APM count keys and clicks only while it is turned on under System Settings › Privacy & Security › Accessibility.',
   'settings.about': 'About',
-  'settings.aboutDesc': 'Works with League of Legends. Not affiliated with or endorsed by Riot Games. {runtime}, {platform}',
+  'settings.aboutDesc': 'Works with League of Legends. {runtime}, {platform}',
+  // Required by Riot Games' developer policy, keep the wording
+  'settings.riotNotice':
+    'Juke APM is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.',
   'settings.checkUpdates': 'Check now',
   'update.idle': 'Juke APM checks for new versions on its own a few times a day.',
   'update.checking': 'Checking for updates…',

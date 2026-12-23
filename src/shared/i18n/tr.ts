@@ -213,7 +213,10 @@ export const tr: Record<MessageKey, string> = {
   'settings.macPerms': 'Erişilebilirlik izni',
   'settings.macPermsDesc': 'macOS, tuş ve tık saymaya yalnızca Juke APM Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik listesinde açıkken izin verir.',
   'settings.about': 'Hakkında',
-  'settings.aboutDesc': 'League of Legends ile çalışır. Riot Games ile bağlantılı değildir, onaylanmamıştır. {runtime}, {platform}',
+  'settings.aboutDesc': 'League of Legends ile çalışır. {runtime}, {platform}',
+  // Riot Games' required text, kept in English on purpose
+  'settings.riotNotice':
+    'Juke APM is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.',
   'settings.checkUpdates': 'Şimdi denetle',
   'update.idle': 'Juke APM günde birkaç kez yeni sürüm olup olmadığına kendisi bakar.',
   'update.checking': 'Güncellemeler denetleniyor…',

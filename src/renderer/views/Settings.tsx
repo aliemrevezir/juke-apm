@@ -178,6 +178,7 @@ export function SettingsView({ state }: { state: AppState | null }) {
           </Row>
         </div>
         <p className="note legal">{t('settings.aboutDesc', { runtime: info?.runtime ?? '', platform: info?.platform ?? '' })}</p>
+        <p className="note legal" lang="en">{t('settings.riotNotice')}</p>
       </Section>
     </Page>
   );

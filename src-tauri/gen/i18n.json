@@ -8,12 +8,18 @@
     "tray.open": "Open Juke APM",
     "tray.overlay": "In-game overlay",
     "tray.quit": "Quit",
-    "tray.recording": " · recording {n} min"
+    "tray.recording": " · recording {n} min",
+    "permission.dragTitle": "Drag Juke APM into the list above",
+    "permission.dragHint": "Then turn its switch on. Already in the list? Just turn the switch on.",
+    "permission.close": "Close"
   },
   "tr": {
     "tray.open": "Juke APM penceresini aç",
     "tray.overlay": "Oyun içi overlay",
     "tray.quit": "Çıkış",
-    "tray.recording": " · kayıt {n} dk"
+    "tray.recording": " · kayıt {n} dk",
+    "permission.dragTitle": "Juke APM simgesini üstteki listeye sürükle",
+    "permission.dragHint": "Sonra anahtarını aç. Zaten listedeyse yalnızca anahtarını açman yeter.",
+    "permission.close": "Kapat"
   }
 }

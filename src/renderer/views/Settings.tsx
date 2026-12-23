@@ -23,9 +23,6 @@ export function PermissionBanner({ hook }: { hook: HookStatus }) {
           {t('hook.noEventsHint')}
         </p>
         <div className="buttons">
-          <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('input')}>
-            {t('btn.inputMonitoringSetting')}
-          </button>
           <button className="btn" onClick={() => void window.lolapm.restartHook()}>
             {t('btn.restartListener')}
           </button>
@@ -40,15 +37,15 @@ export function PermissionBanner({ hook }: { hook: HookStatus }) {
         {hookMessage(hook)}
       </p>
       <div className="buttons">
-        <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('input')}>
-          {t('btn.inputMonitoringSetting')}
-        </button>
-        <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('accessibility')}>
-          {t('btn.accessibilitySetting')}
-        </button>
-        <button className="btn primary" onClick={() => void window.lolapm.restartHook()}>
-          {t('btn.restartListener')}
-        </button>
+        {hook.state === 'no-permission' ? (
+          <button className="btn primary" onClick={() => void window.lolapm.openPermissionSettings()}>
+            {t('btn.openAccessibility')}
+          </button>
+        ) : (
+          <button className="btn primary" onClick={() => void window.lolapm.restartHook()}>
+            {t('btn.restartListener')}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -142,14 +139,9 @@ export function SettingsView({ state }: { state: AppState | null }) {
           </Row>
           {isMac && (
             <Row title={t('settings.macPerms')} desc={t('settings.macPermsDesc')}>
-              <div className="buttons">
-                <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('input')}>
-                  {t('btn.inputMonitoring')}
-                </button>
-                <button className="btn" onClick={() => void window.lolapm.openPermissionSettings('accessibility')}>
-                  {t('btn.accessibility')}
-                </button>
-              </div>
+              <button className="btn" onClick={() => void window.lolapm.openPermissionSettings()}>
+                {t('btn.openAccessibility')}
+              </button>
             </Row>
           )}
         </div>

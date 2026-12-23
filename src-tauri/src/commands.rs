@@ -19,7 +19,7 @@ use crate::store::KeyTotals;
 use crate::lcu::resolver::ResultResolver;
 use crate::hotkey::Hotkey;
 use crate::update::{is_trusted_release_url, UpdateChecker, UpdateStatus};
-use crate::{export, hook, i18n, overlay, startup, tray, window, AppPaths};
+use crate::{export, hook, i18n, overlay, permission, startup, tray, window, AppPaths};
 
 /// First look for a missing result: the client needs a moment to show the end screen
 const RESULT_DELAY_MS: f64 = 3_000.0;
@@ -223,18 +223,10 @@ pub async fn hook_restart(core: State<'_, Arc<Core>>) -> Result<Value, String> {
     .map_err(|e| e.to_string())
 }
 
-/// Opens the macOS privacy pane. Nothing to open on Windows.
+/// Opens the macOS Accessibility list together with the drag panel (src/permission.rs).
 #[tauri::command]
-pub async fn hook_open_permission_settings(app: AppHandle, pane: String) -> Result<(), String> {
-    if cfg!(target_os = "macos") {
-        let url = if pane == "accessibility" {
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        } else {
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
-        };
-        app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+pub async fn hook_open_permission_settings(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String> {
+    permission::guide(&app, &core)
 }
 
 /// Like Electron's `shell.showItemInFolder(logPath)`.
@@ -417,6 +409,9 @@ pub fn spawn_state_loop(app: AppHandle) {
                 }
                 tray::update_tooltip(&app, &state);
                 n += 1;
+                if n.is_multiple_of(4) {
+                    permission::poll(&app, &core);
+                }
                 if n.is_multiple_of(AUTOSAVE_MS / 250) {
                     core.autosave(now_ms());
                 }

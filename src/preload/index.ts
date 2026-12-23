@@ -35,7 +35,7 @@ const api: LolApmApi = {
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
 
   restartHook: () => ipcRenderer.invoke('hook:restart'),
-  openPermissionSettings: (pane) => ipcRenderer.invoke('hook:openPermissionSettings', pane),
+  openPermissionSettings: () => ipcRenderer.invoke('hook:openPermissionSettings'),
   appInfo: () => ipcRenderer.invoke('app:info'),
   openLog: () => ipcRenderer.invoke('app:openLog'),
 

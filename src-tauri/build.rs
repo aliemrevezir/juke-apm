@@ -16,7 +16,7 @@ fn main() {
             for d in ["__MACOSX_CORE__", "USE_IOKIT", "USE_APPLICATION_SERVICES", "USE_OBJC"] {
                 b.define(d, None);
             }
-            b.file("native/shim_mac.m");
+            b.file("native/shim_mac.m").file("native/permission_mac.m");
             for f in ["IOKit", "Carbon", "ApplicationServices", "AppKit", "CoreFoundation", "ServiceManagement"] {
                 println!("cargo:rustc-link-lib=framework={f}");
             }

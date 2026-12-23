@@ -26,11 +26,6 @@ extern "C" {
     fn juke_ax_trusted() -> i32;
 }
 
-#[cfg(target_os = "macos")]
-extern "C" {
-    fn juke_ax_prompt() -> i32;
-}
-
 const KIND_ENABLED: i32 = 0;
 const KIND_KEYDOWN: i32 = 1;
 const KIND_KEYUP: i32 = 2;
@@ -55,9 +50,6 @@ static LISTENING: AtomicBool = AtomicBool::new(false);
 /// Any event arrived since the native hook came up, passed on or not: proves that the permission works
 static NATIVE_SEEN: AtomicBool = AtomicBool::new(false);
 static EVENT_COUNT: AtomicU64 = AtomicU64::new(0);
-/// The system dialog is opened at most once per run, as in the Electron build.
-#[cfg(target_os = "macos")]
-static PROMPTED: AtomicBool = AtomicBool::new(false);
 static STATUS: Mutex<Status> = Mutex::new(Status::Stopped);
 /// True while the status is "running, events seen": lets the event path skip the status lock.
 static CONFIRMED: AtomicBool = AtomicBool::new(false);
@@ -105,6 +97,9 @@ fn set_status(s: Status) {
         changed
     };
     if changed {
+        if s == Status::NoPermission {
+            log("hook: no Accessibility permission");
+        }
         if let Some(sink) = SINK.get() {
             sink.status_changed(s.to_json());
         }
@@ -116,6 +111,15 @@ pub fn trusted() -> bool {
     unsafe { juke_ax_trusted() != 0 }
 }
 
+fn missing_permission() -> bool {
+    *STATUS.lock().unwrap() == Status::NoPermission
+}
+
+/// The permission was missing at the last look and is there now: time to apply the listen mode again.
+pub fn granted_since() -> bool {
+    missing_permission() && trusted()
+}
+
 /// Passes events on, starting the native hook the first time. Idempotent. Never calls `hook_run()` without
 /// permission, because libuiohook would open the system dialog by itself every time.
 pub fn start() -> Value {
@@ -125,14 +129,16 @@ pub fn start() -> Value {
 
 fn start_locked() -> Value {
     if THREAD_ALIVE.load(Ordering::SeqCst) {
-        if !LISTENING.swap(true, Ordering::SeqCst) {
+        let resumed = !LISTENING.swap(true, Ordering::SeqCst);
+        if resumed {
             log("hook: listening");
+        }
+        if resumed || missing_permission() {
             set_status(if trusted() { Status::Running { events_seen: NATIVE_SEEN.load(Ordering::SeqCst) } } else { Status::NoPermission });
         }
         return status();
     }
     if !trusted() {
-        prompt_once();
         set_status(Status::NoPermission);
         return status();
     }
@@ -167,9 +173,7 @@ fn start_locked() -> Value {
 pub fn stop() {
     let _control = CONTROL.lock().unwrap();
     pause_locked();
-    if refresh_idle_status(trusted(), NATIVE_SEEN.load(Ordering::SeqCst)) == Some(Status::NoPermission) {
-        prompt_once();
-    }
+    refresh_idle_status(trusted(), NATIVE_SEEN.load(Ordering::SeqCst));
 }
 
 fn refresh_idle_status(trusted: bool, seen: bool) -> Option<Status> {
@@ -189,16 +193,6 @@ fn idle_status(current: &Status, trusted: bool, seen: bool) -> Option<Status> {
         (Status::NoPermission, true) => Some(Status::Stopped),
         (Status::Stopped, false) => Some(Status::NoPermission),
         _ => None,
-    }
-}
-
-/// Opens the system dialog once: macOS adds the app to the Accessibility list, the user only flips the switch
-/// (same as isTrustedAccessibilityClient(true) in the Electron build).
-fn prompt_once() {
-    #[cfg(target_os = "macos")]
-    if !PROMPTED.swap(true, Ordering::SeqCst) {
-        log("hook: no Accessibility permission, opening the system dialog once");
-        unsafe { juke_ax_prompt() };
     }
 }
 

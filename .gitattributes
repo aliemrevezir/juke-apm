@@ -1,2 +1,3 @@
 # Fixtures compared byte for byte by tests: keep LF on every platform
 src-tauri/tests/fixtures/** text eol=lf
+src-tauri/gen/i18n.json text eol=lf

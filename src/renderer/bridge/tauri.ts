@@ -2,7 +2,7 @@
  * `window.lolapm` on top of Tauri invoke/listen (docs/tauri-migration-plan.md, section 4.4).
  *
  * Covered so far: the read path (phase 2), live counting from the Rust core, manual sessions and the
- * input permission flow (phase 3), automatic recording, deleting matches and changing settings (phase 4).
+ * input permission flow (phase 3), automatic recording, deleting matches and changing settings (phase 4), overlay and shortcut (phase 5).
  * Everything else answers like an idle app until the phase that ports it; those methods are marked "phase N".
  */
 import { invoke } from '@tauri-apps/api/core';

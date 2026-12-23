@@ -117,7 +117,7 @@ pub fn read_front_app() -> Reading {
     }
 }
 
-fn c_text(buf: &[u8]) -> String {
+pub fn c_text(buf: &[u8]) -> String {
     let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
     String::from_utf8_lossy(&buf[..end]).into_owned()
 }

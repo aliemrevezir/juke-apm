@@ -10,6 +10,9 @@ pub const MAIN: &str = "main";
 
 /// Shows the main window, creating it the first time.
 pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
+    // After a hidden start the Dock icon comes back together with the window
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     let win = match app.get_webview_window(MAIN) {
         Some(w) => w,
         None => match create_main(app) {
@@ -53,13 +56,16 @@ fn create_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
     win.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             // Like Electron: with "keep running in tray" on, closing only hides the window.
-            // The tray itself comes in phase 5; until then the Dock icon or a second launch brings it back.
+            // The tray, the Dock icon or a second launch brings it back.
             let keep = handle.try_state::<std::sync::Arc<Core>>().map(|c| c.settings());
             if keep.and_then(|s| s.get("keepRunningInTray").and_then(|v| v.as_bool())).unwrap_or(true) {
                 api.prevent_close();
                 if let Some(w) = handle.get_webview_window(MAIN) {
                     let _ = w.hide();
                 }
+            } else {
+                // The hidden overlay window would keep the app alive
+                handle.exit(0);
             }
         }
     });
@@ -68,7 +74,7 @@ fn create_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
 
 /// The app origin: `tauri://localhost` on macOS, `http(s)://tauri.localhost` on Windows, and the Vite dev
 /// server in `tauri dev`.
-fn is_app_url(scheme: &str, host: Option<&str>) -> bool {
+pub fn is_app_url(scheme: &str, host: Option<&str>) -> bool {
     matches!((scheme, host), ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost")))
         || (cfg!(debug_assertions) && scheme == "http" && host == Some("localhost"))
 }

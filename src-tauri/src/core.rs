@@ -8,7 +8,10 @@
 //!
 //! Locking: the input hook only ever takes `live`, for a few microseconds per event, because a slow event
 //! callback delays keyboard and mouse input system-wide. File I/O happens under `store` or `settings`, never
-//! while `live` is held. No lock is taken while another one is held.
+//! while `live` is held. No lock is taken while another one is held, except `live` under `autosave`.
+//!
+//! An open session is also written to `session-autosave.json` every 30 s, so a crash, a kill or a power cut
+//! loses at most that much. The next start turns a file that was left behind into a normal match.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -20,10 +23,15 @@ use crate::focus::FocusState;
 use crate::jsfmt::{js_round, num};
 use crate::liveclient::{game_time, EndReason, PollEvent, Poller};
 use crate::log::log;
-use crate::store::{load_settings, sanitize_settings_patch, save_settings, MatchStore};
+use crate::overlay::OverlayInputs;
+use crate::store::{load_settings, sanitize_settings_patch, save_settings, write_atomic, MatchStore};
 
 /// How long to wait for the same match to come back after the API went down
 pub const RECONNECT_GRACE_MS: f64 = 90_000.0;
+
+/// How often the open session is written to disk
+pub const AUTOSAVE_MS: u64 = 30_000;
+const AUTOSAVE_FILE: &str = "session-autosave.json";
 
 /// Something the UI should hear about. The app layer turns these into Tauri events.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,6 +47,7 @@ pub enum Out {
 }
 
 /// Everything the input path touches.
+#[derive(Clone)]
 struct Live {
     engine: MetricsEngine,
     active: Option<Active>,
@@ -50,6 +59,7 @@ struct Live {
     focus_filter: bool,
 }
 
+#[derive(Clone)]
 struct Active {
     source: Source,
     started_at: f64,
@@ -57,6 +67,7 @@ struct Active {
 }
 
 /// The API went down during an automatic recording.
+#[derive(Clone)]
 struct PendingEnd {
     deadline: f64,
     ended_at: f64,
@@ -117,6 +128,8 @@ pub struct Core {
     poller: Mutex<Poller>,
     pub store: Mutex<MatchStore>,
     settings: Mutex<Map<String, Value>>,
+    /// Held while the autosave file is written or removed
+    autosave: Mutex<()>,
     data: PathBuf,
     app_version: String,
 }
@@ -132,11 +145,14 @@ impl Core {
             focus: FocusState::unknown(),
             focus_filter: flag(&settings, "focusFilter"),
         };
+        let mut store = MatchStore::open(data);
+        recover_autosave(&data.join(AUTOSAVE_FILE), &mut store, min_session_sec(&settings));
         Self {
             live: Mutex::new(live),
             poller: Mutex::new(Poller::default()),
-            store: Mutex::new(MatchStore::open(data)),
+            store: Mutex::new(store),
             settings: Mutex::new(settings),
+            autosave: Mutex::new(()),
             data: data.to_owned(),
             app_version: app_version.to_owned(),
         }
@@ -166,6 +182,14 @@ impl Core {
         live.engine.set_count_modifiers(flag(&next, "countModifiers"));
         live.focus_filter = flag(&next, "focusFilter");
         Ok(next)
+    }
+
+    /// What decides whether the overlay is shown.
+    pub fn overlay_inputs(&self) -> OverlayInputs {
+        let enabled = self.setting_on("overlay");
+        let running = self.poller.lock().unwrap().is_running();
+        let live = self.live.lock().unwrap();
+        OverlayInputs { enabled, running, focus_known: live.focus.known, focus_is_lol: live.focus.is_lol }
     }
 
     /// Should input be listened to now? Always, or only during a match or a session.
@@ -346,11 +370,30 @@ impl Core {
         finished.map(|f| self.write(f)).unwrap_or_default()
     }
 
+    /// Writes the open session, if any, to the autosave file. Call every `AUTOSAVE_MS`.
+    pub fn autosave(&self, now: f64) {
+        let _file = self.autosave.lock().unwrap();
+        // Input only waits for the copy
+        let mut copy = self.live.lock().unwrap().clone();
+        let ended_at = copy.pending_end.as_ref().map(|p| p.ended_at);
+        let Some(f) = copy.take_finished("autosave", now, ended_at) else { return };
+        let rec = to_match_record(&f.result, f.source, f.game.as_ref(), &self.app_version, f.game_time_at_start);
+        if let Err(e) = write_atomic(&self.data.join(AUTOSAVE_FILE), &rec.to_string()) {
+            log(format!("session: autosave failed: {e}"));
+        }
+    }
+
+    fn drop_autosave(&self) {
+        let _file = self.autosave.lock().unwrap();
+        let _ = std::fs::remove_file(self.data.join(AUTOSAVE_FILE));
+    }
+
     /// Writes a finished session, unless it was too short.
     fn write(&self, f: Finished) -> Vec<Out> {
         let (source, reason) = (f.source.as_str(), &f.reason);
-        let min = self.settings.lock().unwrap().get("minSessionSec").and_then(Value::as_f64).unwrap_or(60.0);
+        let min = min_session_sec(&self.settings.lock().unwrap());
         if f.result.duration_sec < min {
+            self.drop_autosave();
             log(format!("session: too short, discarded source={source} reason={reason} durationSec={} min={min}", f.result.duration_sec));
             return vec![
                 Out::SessionChanged,
@@ -362,6 +405,7 @@ impl Core {
         let saved = self.store.lock().unwrap().save(&rec);
         match saved {
             Ok(summary) => {
+                self.drop_autosave();
                 log(format!("session: finished source={source} reason={reason} id={id} apmAvg={} result={}", rec["apm"]["avg"], rec["game"]["result"]));
                 let champion = summary["champion"].as_str().filter(|c| !c.is_empty());
                 let name = champion.map_or_else(|| json!({ "key": "toast.manualSession" }), |c| json!(c));
@@ -404,6 +448,29 @@ impl Core {
             "settings": self.settings()
         })
     }
+}
+
+fn min_session_sec(settings: &Map<String, Value>) -> f64 {
+    settings.get("minSessionSec").and_then(Value::as_f64).unwrap_or(60.0)
+}
+
+/// The app did not get to finish its last session: save what the autosave file has.
+fn recover_autosave(file: &Path, store: &mut MatchStore, min: f64) {
+    let Ok(text) = std::fs::read_to_string(file) else { return };
+    let rec: Value = serde_json::from_str(&text).unwrap_or_default();
+    let id = rec["id"].as_str().unwrap_or_default();
+    // Already in the store: the session was finished normally and only the file stayed behind
+    if store.get(id).is_none() && rec["durationSec"].as_f64().is_some_and(|sec| sec >= min) {
+        match store.save(&rec) {
+            Ok(_) => log(format!("session: recovered from the autosave id={id} durationSec={}", rec["durationSec"])),
+            Err(e) => {
+                // Keep the file, the next start tries again
+                log(format!("session: could not recover the autosave id={id}: {e}"));
+                return;
+            }
+        }
+    }
+    let _ = std::fs::remove_file(file);
 }
 
 /// A boolean setting. `load_settings` guarantees that every known key is there.
@@ -465,6 +532,75 @@ mod tests {
             assert!(s.get(k).is_some(), "{k}");
         }
         assert_eq!(s["live"]["recording"], false);
+    }
+
+    #[test]
+    fn a_killed_app_recovers_the_open_session_from_the_autosave() {
+        let (tmp, core) = core_with(json!({ "minSessionSec": 60 }));
+        let file = tmp.path().join(AUTOSAVE_FILE);
+        let t0 = 1_797_640_000_000.0;
+        core.autosave(t0);
+        assert!(!file.exists(), "nothing is open");
+        core.start_manual(t0);
+        core.key_down(16, t0 + 100.0);
+        core.autosave(t0 + 90_000.0);
+        assert!(file.exists());
+        assert!(core.has_active(), "the session goes on");
+        core.mouse_down(1, t0 + 95_000.0);
+        drop(core); // killed
+
+        let core = Core::open(tmp.path(), "9.9.9");
+        let list = core.store.lock().unwrap().list();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0]["durationSec"], 90);
+        assert!(!file.exists());
+        drop(core);
+        assert_eq!(Core::open(tmp.path(), "9.9.9").store.lock().unwrap().list().len(), 1, "recovered once");
+    }
+
+    #[test]
+    fn the_autosave_goes_away_with_the_session_and_never_replaces_a_finished_one() {
+        let (tmp, core) = core_with(json!({ "minSessionSec": 60 }));
+        let file = tmp.path().join(AUTOSAVE_FILE);
+        let t0 = 1_797_640_000_000.0;
+        core.start_manual(t0);
+        core.autosave(t0 + 70_000.0);
+        let stale = std::fs::read(&file).unwrap();
+        core.stop_manual(t0 + 100_000.0);
+        assert!(!file.exists());
+
+        std::fs::write(&file, stale).unwrap();
+        let core = Core::open(tmp.path(), "9.9.9");
+        assert_eq!(core.store.lock().unwrap().list()[0]["durationSec"], 100);
+        assert!(!file.exists());
+
+        // Too short, and not even JSON: dropped
+        core.start_manual(t0 + 200_000.0);
+        core.autosave(t0 + 230_000.0);
+        drop(core);
+        assert_eq!(Core::open(tmp.path(), "9.9.9").store.lock().unwrap().list().len(), 1);
+        std::fs::write(&file, "{").unwrap();
+        assert_eq!(Core::open(tmp.path(), "9.9.9").store.lock().unwrap().list().len(), 1);
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn the_overlay_follows_the_setting_the_match_clock_and_the_focus() {
+        let (_tmp, core) = core_with(json!({ "overlay": true }));
+        assert!(!core.overlay_inputs().should_show(), "no match");
+        let poll = |t: f64, now: f64| {
+            core.polled(Ok(json!({ "gameData": { "gameTime": t }, "events": { "Events": [] }, "allPlayers": [] })), now);
+        };
+        poll(0.03, 0.0);
+        assert!(!core.overlay_inputs().should_show(), "loading screen");
+        poll(5.0, 1_000.0);
+        poll(6.0, 2_000.0);
+        assert!(core.overlay_inputs().should_show());
+        core.focus_changed(FocusState { known: true, is_lol: false, app: "App".into(), id: "id".into() });
+        assert!(!core.overlay_inputs().should_show());
+        core.focus_changed(FocusState::unknown());
+        core.update_settings(&json!({ "overlay": false })).unwrap();
+        assert!(!core.overlay_inputs().should_show());
     }
 
     // ── same cases as src/main/session/manager.test.ts ──

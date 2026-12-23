@@ -17,7 +17,7 @@ fn main() {
                 b.define(d, None);
             }
             b.file("native/shim_mac.m");
-            for f in ["IOKit", "Carbon", "ApplicationServices", "AppKit", "CoreFoundation"] {
+            for f in ["IOKit", "Carbon", "ApplicationServices", "AppKit", "CoreFoundation", "ServiceManagement"] {
                 println!("cargo:rustc-link-lib=framework={f}");
             }
             "darwin"
@@ -41,5 +41,25 @@ fn main() {
     println!("cargo:rerun-if-changed=vendor");
     println!("cargo:rerun-if-changed=../src/shared/keycodes.json");
 
-    tauri_build::build();
+    // Declared commands need a permission per window (capabilities/*.json), so the overlay page can only read
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)))
+        .expect("failed to run tauri-build");
 }
+
+/// Every command in the `generate_handler!` list of src/main.rs (a test there compares the two).
+const COMMANDS: &[&str] = &[
+    "state_get",
+    "settings_get",
+    "settings_update",
+    "matches_list",
+    "matches_get",
+    "matches_delete",
+    "matches_key_totals",
+    "matches_open_folder",
+    "session_start_manual",
+    "session_stop_manual",
+    "hook_restart",
+    "hook_open_permission_settings",
+    "app_info",
+    "app_open_log",
+];

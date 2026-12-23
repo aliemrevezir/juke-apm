@@ -212,8 +212,7 @@ impl Poller {
         self.in_game
     }
 
-    /// The game started (clock running) and no GameEnd yet. The overlay needs it (phase 5).
-    #[cfg(test)]
+    /// The game started (clock running) and no GameEnd yet
     pub fn is_running(&self) -> bool {
         self.in_game && self.started && !self.ended_by_event
     }

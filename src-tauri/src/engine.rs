@@ -14,7 +14,7 @@ use crate::keymap::{is_modifier, key_label, mouse_button, MouseButton};
 pub const EAPM_REPEAT_MS: f64 = 100.0;
 
 /// Sliding-window counter of timestamps (`RollingCounter`).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RollingCounter {
     times: Vec<f64>,
     head: usize,
@@ -115,7 +115,7 @@ pub struct SessionResult {
 /// `LiveStats`, already in the JSON shape the UI reads.
 pub type LiveStats = Value;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MetricsEngine {
     actions: RollingCounter,
     effective: RollingCounter,

@@ -12,6 +12,8 @@ import { locale, t } from './i18n';
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1350; // 4:5, Instagram ve TikTok akışı
 export const SHARE_CARD_BRAND = 'Juke APM';
+/** Kartı gören kişinin uygulamayı bulabilmesi için marka satırında yazan adres */
+export const SHARE_CARD_SITE = 'jukelab.app';
 
 /** Kartta görünmemesi gereken ifadeler (mod etiketi gibi serbest metinlere karşı son kontrol) */
 const BANNED = /league of legends|\blol\b|riot/i;
@@ -36,6 +38,8 @@ export interface ShareCardData {
   /** Seçili dilde kısa tarih: "Dec 2, 2026" / "2 Ara 2026" */
   date: string;
   brand: string;
+  /** "jukelab.app" */
+  site: string;
   fileName: string;
 }
 
@@ -93,6 +97,7 @@ export function buildShareCard(rec: MatchRecord): ShareCardData {
     mode: g ? safeText(gameModeLabel(g.gameMode)) : null,
     date: shortDate(started),
     brand: SHARE_CARD_BRAND,
+    site: SHARE_CARD_SITE,
     fileName: shareCardFileName(champion, started)
   };
 }

@@ -1,6 +1,6 @@
 {
   "name": "juke-apm",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Free APM, EAPM and CPS (clicks per second) tracker with an in-game overlay",
   "author": "Ali Emre Vezir",

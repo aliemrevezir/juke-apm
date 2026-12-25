@@ -61,6 +61,7 @@ describe('shareCard', () => {
       mode: 'ARAM',
       date: 'Dec 2, 2026',
       brand: 'Juke APM',
+      site: 'jukelab.app',
       fileName: 'juke-apm-kaisa-2026-12-02.png'
     });
   });

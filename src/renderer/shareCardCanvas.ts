@@ -94,6 +94,8 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, d: ShareCardData): 
   // Marka satırı
   rule(1196);
   text(d.brand, P, 1268, C.text, '600 38px');
+  // Adres markanın yanında, daha sessiz: kartı gören kişi uygulamayı buradan bulur
+  text(d.site, P + ctx.measureText(d.brand).width + 24, 1268, C.muted, '500 32px');
   text(d.date, W - P, 1268, C.muted, '500 32px', 'right');
 }
 
